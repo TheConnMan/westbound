@@ -273,7 +273,7 @@ try {
   await card.getByRole('button', { name: 'Confirm' }).click();
   await A.page.locator('.draftbar', { hasText: '1 action left' }).waitFor();
   await A.page.getByRole('button', { name: /Ship Freight/ }).click();
-  const tray = A.page.getByRole('dialog', { name: 'Contracts this season' });
+  const tray = A.page.getByRole('dialog', { name: 'Open contracts' });
   await tray.waitFor();
   await tray.locator('.c-ready .c-main').first().click();
   await A.page.waitForTimeout(1500);   // the camera flies to the route
@@ -337,7 +337,7 @@ try {
   assert.equal(await B.page.locator('.banner').isVisible(), false, 'no replay after it was acknowledged');
   console.log('a reload kept the draft');
 
-  // B's second tab loads the same draft and sends it; the AI plays turn 3 and turn 4 is B's again.
+  // B's second tab loads the same draft and sends it; the AI plays turn 3, A passes turn 4, and turn 5 is B's again.
   const B2 = await B.ctx.newPage();
   B2.on('pageerror', (e) => errors.push(`B2: ${e.message}`));
   pages.B2 = B2;
@@ -345,7 +345,9 @@ try {
   await waitPlanning(B2);
   assert.deepEqual(await B2.evaluate(() => window.__westboundPlay.draft), drafted, 'the second tab picks up the draft');
   await B2.getByRole('button', { name: 'End turn' }).click();
-  await skipping(B2, () => B2.evaluate(() => window.__westboundPlay.mode === 'plan' && window.__westboundPlay.draft.length === 0), 'the second tab to plan turn 4');
+  await skipping(A.page, () => A.page.evaluate(() => window.__westboundPlay.mode === 'plan'), 'A to plan turn 4');
+  await A.page.getByRole('button', { name: 'Pass' }).click();
+  await skipping(B2, () => B2.evaluate(() => window.__westboundPlay.mode === 'plan' && window.__westboundPlay.draft.length === 0), 'the second tab to plan turn 5');
   await B2.close();
   delete pages.B2;
 

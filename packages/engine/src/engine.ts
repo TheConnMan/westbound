@@ -148,34 +148,106 @@ function computeTurnOpenRent(state: GameState, seat: number): number {
   return total;
 }
 
-function drawRoundContracts(round: number, season: Season, rng: XorShift32): RoundContractState[] {
+function drawOpeningContracts(rng: XorShift32): RoundContractState[] {
   const regionalIndices: number[] = [];
   for (let i = LOCAL_CONTRACT_COUNT; i < CONTRACT_TEMPLATES.length; i++) {
     regionalIndices.push(i);
   }
   rng.shuffle(regionalIndices);
-  const selectedRegional = regionalIndices
-    .slice(0, REGIONAL_CONTRACT_DRAW_COUNT)
-    .sort((a, b) => a - b);
 
   const contracts: RoundContractState[] = [];
-  if (season === "spring") {
-    for (let i = 0; i < LOCAL_CONTRACT_COUNT; i++) {
-      contracts.push({
-        id: `${round}~${i}`,
-        templateIndex: i,
-        fulfilled: false,
-      });
-    }
-  }
-  for (const templateIndex of selectedRegional) {
+  for (let i = 0; i < LOCAL_CONTRACT_COUNT; i++) {
     contracts.push({
-      id: `${round}~${templateIndex}`,
+      id: `0~${i}`,
+      templateIndex: i,
+      fulfilled: false,
+    });
+  }
+  for (let i = 0; i < REGIONAL_CONTRACT_DRAW_COUNT; i++) {
+    const templateIndex = regionalIndices[i]!;
+    contracts.push({
+      id: `0~${templateIndex}`,
       templateIndex,
       fulfilled: false,
     });
   }
   return contracts;
+}
+
+function advanceContracts(
+  existing: readonly RoundContractState[],
+  nextTurn: number,
+  openingSeason: Season | null,
+  rng: XorShift32,
+): RoundContractState[] {
+  const existingLocals: RoundContractState[] = [];
+  const existingRegionals: RoundContractState[] = [];
+  for (const contract of existing) {
+    if (contract.templateIndex < LOCAL_CONTRACT_COUNT) {
+      existingLocals.push(contract);
+    } else {
+      existingRegionals.push(contract);
+    }
+  }
+
+  let shippedRegionalCount = 0;
+  const keptRegionals: RoundContractState[] = [];
+  const excludedTemplates = new Set<number>();
+
+  for (const contract of existingRegionals) {
+    if (contract.fulfilled) {
+      shippedRegionalCount += 1;
+      excludedTemplates.add(contract.templateIndex);
+    } else {
+      keptRegionals.push(contract);
+    }
+  }
+
+  // If no regional contract was shipped on this turn, expire the oldest one so the market never stalls.
+  if (shippedRegionalCount === 0 && keptRegionals.length > 0) {
+    const expired = keptRegionals.shift()!;
+    excludedTemplates.add(expired.templateIndex);
+  }
+
+  for (const contract of keptRegionals) {
+    excludedTemplates.add(contract.templateIndex);
+  }
+
+  const pool: number[] = [];
+  for (let i = LOCAL_CONTRACT_COUNT; i < CONTRACT_TEMPLATES.length; i++) {
+    if (!excludedTemplates.has(i)) {
+      pool.push(i);
+    }
+  }
+  rng.shuffle(pool);
+
+  const needed = REGIONAL_CONTRACT_DRAW_COUNT - keptRegionals.length;
+  for (let i = 0; i < needed && i < pool.length; i++) {
+    const templateIndex = pool[i]!;
+    keptRegionals.push({
+      id: `${nextTurn}~${templateIndex}`,
+      templateIndex,
+      fulfilled: false,
+    });
+  }
+
+  let nextLocals: RoundContractState[];
+  if (openingSeason === null) {
+    nextLocals = existingLocals;
+  } else if (openingSeason === "spring") {
+    nextLocals = [];
+    for (let i = 0; i < LOCAL_CONTRACT_COUNT; i++) {
+      nextLocals.push({
+        id: `${nextTurn}~${i}`,
+        templateIndex: i,
+        fulfilled: false,
+      });
+    }
+  } else {
+    nextLocals = [];
+  }
+
+  return [...nextLocals, ...keptRegionals];
 }
 
 function cloneState(state: GameState): GameState {
@@ -236,7 +308,7 @@ export function createGame(config: GameConfig, seed: number): GameState {
   const assignedPairs = START_PAIRS.slice(0, seatCount);
   rng.shuffle(assignedPairs);
   const openingCal = ROUND_CALENDAR[0]!;
-  const openingContracts = drawRoundContracts(0, openingCal.season, rng);
+  const openingContracts = drawOpeningContracts(rng);
 
   const trackOwners = {} as Record<EdgeId, number | null>;
   for (const edgeId of EDGE_IDS) {
@@ -673,7 +745,7 @@ function executeDraft(state: GameState, seat: number, rawActions: unknown): Draf
       case "ship": {
         const contract = working.contracts.find((c) => c.id === action.contractId);
         if (!contract) {
-          throw new RuleError("ILLEGAL_ACTION", `Contract ${action.contractId} is not available in this round`);
+          throw new RuleError("ILLEGAL_ACTION", `Contract ${action.contractId} is not currently open`);
         }
         const check = canShipContract(working, seat, contract);
         if (check === null) {
@@ -887,10 +959,12 @@ export function applyTurn(
     return { state: working, events };
   }
 
-  // Advance to next slot or next round.
+  // Advance to next slot or next round and roll the regional contract market.
+  const rng = new XorShift32(validSeed);
   if (working.slot < working.seatCount - 1) {
     working.slot += 1;
     working.turn = working.round * working.seatCount + working.slot;
+    working.contracts = advanceContracts(working.contracts, working.turn, null, rng);
   } else {
     working.round += 1;
     working.slot = 0;
@@ -902,8 +976,7 @@ export function applyTurn(
     working.closedEdgeIds = cal.season === "winter" ? [...WINTER_CLOSED_EDGE_IDS] : [];
     working.historyCardIds = [...cal.historyCardIds];
 
-    const rng = new XorShift32(validSeed);
-    working.contracts = drawRoundContracts(working.round, working.season, rng);
+    working.contracts = advanceContracts(working.contracts, working.turn, working.season, rng);
 
     emit({
       type: "roundOpened",

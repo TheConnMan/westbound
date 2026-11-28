@@ -431,7 +431,7 @@ export function buildAiChatPrompt(
     `Calendar: ${seasonLabel} ${state.year} (Round ${state.round + 1} of ${TOTAL_ROUNDS}), status: ${context.status}. ${SEASON_EFFECTS[state.season]}`,
     `Public Standings:\n${seatLines.join("\n")}`,
     `Owned Track:\n${trackLines.join("\n")}`,
-    `Open Contracts This Round:\n${openContracts.length ? openContracts.join("\n") : "- None remaining."}`,
+    `Open Contracts (regional market refills after each turn; local contracts post in spring):\n${openContracts.length ? openContracts.join("\n") : "- None remaining."}`,
     `Recent Public Events:\n${recentEvents.length ? recentEvents.map((l) => `- ${l}`).join("\n") : "- Opening of the campaign."}`,
     `Your Real Intent (do not promise anything outside this):\n${intentLines.join("\n")}`,
     `Recent Table Chat:\n${chatLines.join("\n")}`,

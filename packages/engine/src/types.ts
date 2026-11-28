@@ -7,7 +7,7 @@ import type {
   Season,
 } from "./map-data.ts";
 
-export const RULES_VERSION = "westbound-v2";
+export const RULES_VERSION = "westbound-v3";
 
 export const MIN_SEATS = 2;
 export const MAX_SEATS = 6;

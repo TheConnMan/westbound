@@ -66,10 +66,15 @@ describe("Package 3: rules engine", () => {
     const b0 = createGame({ seatCount: 4 }, 12345);
     assert.deepEqual(a0, b0);
 
-    // Mid-round turn seed does NOT affect state or events
+    // Every non-final turn uses its turn seed deterministically to advance the rolling regional market
     const t1a = applyTurn(a0, 0, [{ type: "issueBond" }], 111);
-    const t1b = applyTurn(b0, 0, [{ type: "issueBond" }], 999);
+    const t1b = applyTurn(b0, 0, [{ type: "issueBond" }], 111);
     assert.deepEqual(t1a, t1b);
+    const t1DifferentSeed = applyTurn(b0, 0, [{ type: "issueBond" }], 999);
+    assert.notDeepEqual(
+      t1a.state.contracts.map((c) => c.id),
+      t1DifferentSeed.state.contracts.map((c) => c.id),
+    );
   });
 
   it("initializes opening snapshot with spring context and Depot turn-open rent", () => {
@@ -791,6 +796,91 @@ describe("Package 3: rules engine", () => {
     assert.equal(repaid.state.seats[1]!.cash, 0);
   });
 
+  it("rolls the regional contract market after every turn and keeps spring locals only in spring", () => {
+    // 1. Quiet turn (no regional shipment): expires the oldest regional contract and appends 1 fresh replacement
+    const opening = createGame({ seatCount: 3 }, 2026);
+    const initialRegionals = opening.contracts.slice(6);
+    assert.equal(initialRegionals.length, 6);
+    const expired = initialRegionals[0]!;
+
+    const afterPass = applyTurn(opening, 0, [], 77).state;
+    const afterPassLocals = afterPass.contracts.slice(0, 6);
+    const afterPassRegionals = afterPass.contracts.slice(6);
+    assert.equal(afterPassLocals.length, 6);
+    assert.deepEqual(afterPassLocals, opening.contracts.slice(0, 6));
+    assert.equal(afterPassRegionals.length, 6);
+    // Remaining 5 regional contracts shifted forward in order; 1 fresh replacement appended for turn 1
+    assert.deepEqual(afterPassRegionals.slice(0, 5), initialRegionals.slice(1));
+    const replacement = afterPassRegionals[5]!;
+    assert.equal(replacement.fulfilled, false);
+    assert.equal(replacement.id, `1~${replacement.templateIndex}`);
+    assert.ok(replacement.templateIndex >= 6 && replacement.templateIndex <= 21);
+    assert.notEqual(replacement.templateIndex, expired.templateIndex);
+    assert.equal(new Set(afterPassRegionals.map((c) => c.templateIndex)).size, 6);
+
+    // 2. Round boundary (spring -> summer): drops spring locals but keeps the rolling regional row (only 1 expires on pass)
+    const beforeSummer = applyTurn(afterPass, 1, [], 78).state;
+    assert.equal(beforeSummer.round, 0);
+    assert.equal(beforeSummer.slot, 2);
+    const preSummerRegionals = beforeSummer.contracts.slice(6);
+    const summerTurn = applyTurn(beforeSummer, 2, [], 79);
+    assert.equal(summerTurn.state.round, 1);
+    assert.equal(summerTurn.state.season, "summer");
+    assert.equal(summerTurn.state.contracts.length, 6); // locals cleared, 6 rolling regionals remain
+    assert.deepEqual(summerTurn.state.contracts.slice(0, 5), preSummerRegionals.slice(1));
+    assert.equal(summerTurn.state.contracts[5]!.id, `3~${summerTurn.state.contracts[5]!.templateIndex}`);
+
+    // 3. Turn with regional shipments: removes all fulfilled regional contracts (without expiring oldest unfulfilled) and refills to 6
+    const shipState = clone(summerTurn.state);
+    const seat = activeSeat(shipState)!;
+    // Place two known regional contracts in slots 1 and 3 (leaving slot 0 unshipped so we verify slot 0 survives!)
+    // Template 6: North Platte -> Denver (grain 7); Template 9: Abilene -> Denver (grain 7)
+    const distinctTemplates = [10, 6, 11, 9, 12, 13];
+    shipState.contracts = distinctTemplates.map((t) => ({ id: `${shipState.turn}~${t}`, templateIndex: t, fulfilled: false }));
+    shipState.trackOwners["cheyenne~north_platte#1"] = seat;
+    shipState.trackOwners["cheyenne~denver#1"] = seat;
+    shipState.trackOwners["abilene~dodge_city#1"] = seat;
+    shipState.trackOwners["dodge_city~pueblo#1"] = seat;
+    shipState.trackOwners["denver~pueblo#1"] = seat;
+    shipState.seats[seat]!.cash = 10;
+
+    const afterShip = applyTurn(
+      shipState,
+      seat,
+      [
+        { type: "ship", contractId: `${shipState.turn}~6` },
+        { type: "ship", contractId: `${shipState.turn}~9` },
+      ],
+      88,
+    ).state;
+    assert.equal(afterShip.contracts.length, 6);
+    // Unshipped contracts [10, 11, 12, 13] all survived (slot 0 template 10 was NOT expired!)
+    assert.deepEqual(
+      afterShip.contracts.slice(0, 4).map((c) => c.templateIndex),
+      [10, 11, 12, 13],
+    );
+    // Two newly drawn replacements are distinct, unfulfilled, stamped with nextTurn, and neither 6 nor 9 nor already on board
+    const newTwo = afterShip.contracts.slice(4);
+    for (const c of newTwo) {
+      assert.equal(c.fulfilled, false);
+      assert.equal(c.id, `${afterShip.turn}~${c.templateIndex}`);
+      assert.ok(c.templateIndex >= 6 && c.templateIndex <= 21);
+      assert.ok(![10, 6, 11, 9, 12, 13].includes(c.templateIndex));
+    }
+    assert.equal(new Set(afterShip.contracts.map((c) => c.templateIndex)).size, 6);
+
+    // 4. Next spring round (round 4) reposts 6 fresh local contracts stamped with roundStartTurn
+    const spring2 = advanceToRound(afterShip, 4, 300);
+    assert.equal(spring2.season, "spring");
+    assert.equal(spring2.turn, 12);
+    assert.equal(spring2.contracts.length, 12);
+    for (let i = 0; i < 6; i++) {
+      assert.equal(spring2.contracts[i]!.templateIndex, i);
+      assert.equal(spring2.contracts[i]!.id, `12~${i}`);
+      assert.equal(spring2.contracts[i]!.fulfilled, false);
+    }
+  });
+
   it("draws 6 local + 6 regional in spring and 6 regional in other seasons, playing a full 16-round game deterministically", () => {
     function playFullGame(seed: number) {
       let state = createGame({ seatCount: 4 }, seed);
@@ -802,17 +892,19 @@ describe("Package 3: rules engine", () => {
         // Verify contract structure every turn
         const isSpring = state.season === "spring";
         const localCount = isSpring ? 6 : 0;
+        const roundStartTurn = state.round * state.seatCount;
         assert.equal(state.contracts.length, localCount + 6);
         for (let i = 0; i < localCount; i++) {
           assert.equal(state.contracts[i]!.templateIndex, i);
-          assert.equal(state.contracts[i]!.id, `${state.round}~${i}`);
+          assert.equal(state.contracts[i]!.id, `${roundStartTurn}~${i}`);
         }
+        const seenRegional = new Set<number>();
         for (let j = localCount; j < state.contracts.length; j++) {
-          assert.ok(state.contracts[j]!.templateIndex >= 6);
-          assert.ok(state.contracts[j]!.templateIndex <= 21);
-          if (j > localCount) {
-            assert.ok(state.contracts[j - 1]!.templateIndex < state.contracts[j]!.templateIndex);
-          }
+          const c = state.contracts[j]!;
+          assert.ok(c.templateIndex >= 6 && c.templateIndex <= 21);
+          assert.equal(c.fulfilled, false);
+          assert.ok(!seenRegional.has(c.templateIndex));
+          seenRegional.add(c.templateIndex);
         }
 
         const chosen: Action[] = [];

@@ -372,7 +372,7 @@ export function createPlay({ ctx, feed, mount, layer, loadBoard, onChange = () =
     closeSheet();
     const close = () => closeSheet();
     const body = h('div', { class: 'body' });
-    const titles = { contracts: 'Contracts this season', develop: 'Develop a town', ledger: 'Your ledger', standings: 'Standings', over: 'Final standings' };
+    const titles = { contracts: 'Open contracts', develop: 'Develop a town', ledger: 'Your ledger', standings: 'Standings', over: 'Final standings' };
     const el = h('section', { class: `sheet-panel ${kind}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': titles[kind], onKeydown: (e) => { if (e.key === 'Escape') close(); } },
       h('header', {}, h('h2', { text: titles[kind] }), h('button', { class: 'btn small', type: 'button', text: 'Close', onClick: close })), body);
     const scrim = h('div', { class: `scrim${kind === 'contracts' ? ' clear' : ''}`, onClick: close });
@@ -432,8 +432,8 @@ export function createPlay({ ctx, feed, mount, layer, loadBoard, onChange = () =
         r.action && planning ? h('button', { class: 'btn small primary', type: 'button', text: 'Ship', onClick: () => propose(r.action) }) : null);
       list.append(li);
     }
-    if (!rows.length) list.append(h('li', { class: 'hint', text: 'No contracts this season.' }));
-    return h('div', {}, list, h('p', { class: 'hint', text: 'Tap a contract to see its route on the map. Each one ships once, first come.' }));
+    if (!rows.length) list.append(h('li', { class: 'hint', text: 'No open contracts.' }));
+    return h('div', {}, list, h('p', { class: 'hint', text: 'Tap a contract to see its route on the map. Shipped regional contracts refill after each turn; local contracts post in spring.' }));
   }
 
   function previewRoute(r) {

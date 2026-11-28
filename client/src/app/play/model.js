@@ -117,7 +117,7 @@ export function describeEvent(ev, who) {
       }
     case 'turnEnded': return ev.actionsUsed === 0 ? `${who(ev.seat)} passed` : null;
     case 'roundOpened': {
-      const s = `${SEASON_LABEL[ev.season] ?? ev.season} ${ev.year} began with ${plural(ev.contractIds.length, 'new contract')}`;
+      const s = `${SEASON_LABEL[ev.season] ?? ev.season} ${ev.year} began with ${plural(ev.contractIds.length, 'open contract')}`;
       return ev.closedEdgeIds.length ? `${s}; snow closes ${plural(ev.closedEdgeIds.length, 'high pass segment')}` : s;
     }
     case 'gameEnded': return 'The last turn of winter 1893 is done: the game is over';
@@ -194,7 +194,7 @@ export function crewOptions(legal, state, seat) {
   return out;
 }
 
-/** This round's contracts for the tray: route, cargo, the payout this seat would get, and whether it can ship now. */
+/** Open contracts for the tray: route, cargo, the payout this seat would get, and whether it can ship now. */
 export function contractRows(state, seat, legal) {
   const rows = state.contracts.map((c) => {
     const tpl = CONTRACT_TEMPLATES[c.templateIndex];
@@ -217,7 +217,7 @@ export const CONTRACT_STATUS = {
   ready: 'Ready to ship',
   blocked: 'Needs your track or town at one end',
   'no-route': 'No open track joins them yet',
-  shipped: 'Shipped this season',
+  shipped: 'Shipped',
 };
 
 /** Develop choices from the legal list: town, improvement, price. */

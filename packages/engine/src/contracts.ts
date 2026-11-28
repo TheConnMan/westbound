@@ -130,20 +130,20 @@ export function isCrewId(value: unknown): value is CrewId {
   return value === 0 || value === 1;
 }
 
-export function parseContractId(value: unknown): { round: number; templateIndex: number } | null {
+export function parseContractId(value: unknown): { turn: number; templateIndex: number } | null {
   if (typeof value !== "string") return null;
   const parts = value.split("~");
   if (parts.length !== 2) return null;
-  const roundStr = parts[0]!;
+  const turnStr = parts[0]!;
   const templateStr = parts[1]!;
-  if (!/^(0|[1-9]\d*)$/.test(roundStr) || !/^(0|[1-9]\d*)$/.test(templateStr)) {
+  if (!/^(0|[1-9]\d*)$/.test(turnStr) || !/^(0|[1-9]\d*)$/.test(templateStr)) {
     return null;
   }
-  const round = Number(roundStr);
+  const turn = Number(turnStr);
   const templateIndex = Number(templateStr);
-  if (round < 0 || round >= TOTAL_ROUNDS) return null;
+  if (turn < 0 || turn >= TOTAL_ROUNDS * MAX_SEATS) return null;
   if (templateIndex < 0 || templateIndex >= CONTRACT_TEMPLATES.length) return null;
-  return { round, templateIndex };
+  return { turn, templateIndex };
 }
 
 export function isContractId(value: unknown): value is string {
@@ -713,29 +713,48 @@ export function validateSnapshot(
     throw new RuleError("BAD_ACTION", `GameState.contracts must have ${expectedContractCount} entries`);
   }
   const contracts: RoundContractState[] = [];
-  let prevRegional = LOCAL_CONTRACT_COUNT - 1;
+  const roundStartTurn = raw.round * seatCount;
+  const maxPublishedTurn = Math.min(raw.turn, TOTAL_ROUNDS * seatCount - 1);
+  const seenRegional = new Set<number>();
   for (let i = 0; i < raw.contracts.length; i++) {
     const entry = raw.contracts[i];
     if (!isRecord(entry)) throw new RuleError("BAD_ACTION", `Contract ${i} must be an object`);
     assertExactKeys(entry, ["id", "templateIndex", "fulfilled"], `RoundContractState[${i}]`);
+    if (typeof entry.id !== "string") {
+      throw new RuleError("BAD_ACTION", `Contract ${i} id must be a string`);
+    }
     if (!isInt(entry.templateIndex) || entry.templateIndex < 0 || entry.templateIndex >= CONTRACT_TEMPLATES.length) {
       throw new RuleError("BAD_ACTION", `Invalid templateIndex for contract ${i}`);
+    }
+    if (typeof entry.fulfilled !== "boolean") {
+      throw new RuleError("BAD_ACTION", `Contract ${i} fulfilled must be boolean`);
     }
     if (i < localExpected) {
       if (entry.templateIndex !== i) {
         throw new RuleError("BAD_ACTION", `Local contract slot ${i} must have templateIndex ${i}`);
       }
-    } else {
-      if (entry.templateIndex <= prevRegional) {
-        throw new RuleError("BAD_ACTION", "Regional contracts must be strictly increasing in template order");
+      if (entry.id !== `${roundStartTurn}~${i}`) {
+        throw new RuleError("BAD_ACTION", `Local contract ID ${describe(entry.id)} does not match spring round opening turn`);
       }
-      prevRegional = entry.templateIndex;
-    }
-    if (entry.id !== `${raw.round}~${entry.templateIndex}`) {
-      throw new RuleError("BAD_ACTION", `Contract ID ${describe(entry.id)} does not match round/templateIndex`);
-    }
-    if (typeof entry.fulfilled !== "boolean") {
-      throw new RuleError("BAD_ACTION", `Contract ${i} fulfilled must be boolean`);
+    } else {
+      if (entry.templateIndex < LOCAL_CONTRACT_COUNT) {
+        throw new RuleError("BAD_ACTION", `Regional contract slot ${i} must have a regional templateIndex`);
+      }
+      if (seenRegional.has(entry.templateIndex)) {
+        throw new RuleError("BAD_ACTION", `Duplicate regional contract templateIndex ${entry.templateIndex}`);
+      }
+      seenRegional.add(entry.templateIndex);
+      const parsed = parseContractId(entry.id);
+      if (
+        parsed === null ||
+        parsed.templateIndex !== entry.templateIndex ||
+        parsed.turn > maxPublishedTurn
+      ) {
+        throw new RuleError("BAD_ACTION", `Regional contract ID ${describe(entry.id)} does not match turn/templateIndex`);
+      }
+      if (!raw.finished && entry.fulfilled) {
+        throw new RuleError("BAD_ACTION", `Active regional contract ${entry.id} must be unfulfilled between turns`);
+      }
     }
     contracts.push({
       id: entry.id,
