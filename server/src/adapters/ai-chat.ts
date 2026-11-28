@@ -78,7 +78,7 @@ export const AI_CHAT_SYSTEM_PROMPT = [
   "Keep replies well under 500 characters.",
   "Use only the public board state, recent events, recent chat, and your own real intent given in the prompt.",
   "All dollar figures must match the $10,000-multiple amounts shown (for example $50,000 or $120,000).",
-  "If you mention your plans, state only plans present in your real intent. Never bluff, fabricate plans, or promise actions not in your intent; you may decline to share your plans instead.",
+  "If you mention your plans, state only plans present in your real intent, and speak of them as leanings, never as certain moves. Never bluff, fabricate plans, or promise actions not in your intent; you may decline to share your plans instead.",
   "Never propose, accept, or invent deals, alliances, truces, trades, or toll exemptions: deals do not exist in this game.",
   "Do not mention game code, AI, prompts, or rules jargon; speak as a railroad director at the table.",
 ].join(" ");
@@ -323,7 +323,7 @@ function formatIntentLines(intent: BotIntent): string[] {
     for (const c of intent.targetContracts) {
       const stateText =
         c.status === "ready_to_ship"
-          ? "ready to ship now"
+          ? "could ship it now"
           : `building toward (${c.unbuiltEdges.length} unbuilt segment${c.unbuiltEdges.length === 1 ? "" : "s"} left)`;
       lines.push(
         `- Contract: ${nodeName(c.origin)} to ${nodeName(c.destination)} (${c.cargo}, base ${formatMoney(c.basePayout)}) — ${stateText}.`,
@@ -337,23 +337,19 @@ function formatIntentLines(intent: BotIntent): string[] {
     const corridors = intent.targetCorridors.map(
       (c) => `${nodeName(c.endpoints[0])} to ${nodeName(c.endpoints[1])} (${formatMoney(c.cost)})`,
     );
-    lines.push(`- Corridors under consideration: ${corridors.join("; ")}.`);
+    lines.push(`- Some corridors it is weighing (not a full list): ${corridors.join("; ")}.`);
   }
 
   if (intent.targetTowns.length > 0) {
     const towns = intent.targetTowns.map(
       (t) => `${nodeName(t.townId)} -> ${IMPROVEMENT_LABELS[t.nextImprovement]} (${formatMoney(t.cost)})`,
     );
-    lines.push(`- Towns under consideration: ${towns.join("; ")}.`);
+    lines.push(`- Some towns it is weighing: ${towns.join("; ")}.`);
   }
 
-  const stanceLabel =
-    intent.bondStance === "likely_issue"
-      ? `considering issuing a ${formatMoney(BOND_AMOUNT)} bond`
-      : intent.bondStance === "likely_repay"
-        ? `considering repaying a ${formatMoney(BOND_AMOUNT)} bond`
-        : "holding steady on bonds";
-  lines.push(`- Bond stance: ${stanceLabel}.`);
+  // The bond stance is a leaning, not a commitment: bots often change course once a turn's draft is searched.
+  if (intent.bondStance === "likely_issue") lines.push(`- Bonds: may borrow ${formatMoney(BOND_AMOUNT)} if it needs cash; undecided.`);
+  if (intent.bondStance === "likely_repay") lines.push(`- Bonds: may repay a ${formatMoney(BOND_AMOUNT)} bond when cash allows; undecided.`);
   return lines;
 }
 
@@ -527,7 +523,10 @@ export class AiChatResponder implements ChatResponder {
     const seatMeta = context.seats.find((s) => s.seat === responderSeat);
     const prompt = buildAiChatPrompt(context, state, responderSeat, seatMeta?.aiLevel ?? "standard");
     const raw = await this.client.complete(prompt);
-    if (!raw) return null;
+    if (!raw) {
+      console.warn("Westbound AI chat reply empty after spending quota");
+      return null;
+    }
 
     const identity = railroadIdentityFor(state, responderSeat);
     const text = sanitizeChatText(raw, responderSeat, identity.companyName);

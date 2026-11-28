@@ -29,7 +29,8 @@ export class AnthropicChatClient implements ChatCompletionClient {
     this.model = options.model ?? ANTHROPIC_CHAT_MODEL;
     this.timeoutMs = options.timeoutMs ?? ANTHROPIC_TIMEOUT_MS;
     this.endpoint = options.endpoint ?? ANTHROPIC_MESSAGES_URL;
-    this.fetchImpl = options.fetchImpl ?? fetch;
+    // workerd rejects a global fetch called with another `this`, so never store the bare function.
+    this.fetchImpl = options.fetchImpl ?? ((input, init) => fetch(input, init));
   }
 
   async complete(prompt: ChatPrompt): Promise<string | null> {

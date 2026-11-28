@@ -468,5 +468,24 @@ describe("AI seat chat replies, grounding, and spend caps", () => {
       fetchImpl: (async () => new Response("rate limited", { status: 429 })) as typeof fetch,
     });
     expect(await failingClient.complete({ system: "sys", user: "usr", maxTokens: 120 })).toBeNull();
+
+    // Without an injected fetch the client must call the global one unbound; workerd throws on a foreign `this`.
+    const realFetch = globalThis.fetch;
+    let globalCalls = 0;
+    globalThis.fetch = async function (this: unknown) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      globalCalls++;
+      return new Response(JSON.stringify({ content: [{ type: "text", text: "Rails before dawn." }] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    } as typeof fetch;
+    try {
+      const defaultClient = new AnthropicChatClient({ apiKey: "test-key-never-logged" });
+      expect(await defaultClient.complete({ system: "sys", user: "usr", maxTokens: 120 })).toBe("Rails before dawn.");
+      expect(globalCalls).toBe(1);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 });
