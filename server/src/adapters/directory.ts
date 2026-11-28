@@ -92,14 +92,37 @@ export class DirectoryObject extends DurableObject<Env> {
     });
   }
 
-  async authenticate(token: string | null): Promise<PublicUser | null> {
+  async authenticateSession(token: string | null): Promise<{ user: PublicUser; sessionHash: string } | null> {
     if (!token) return null;
-    const hash = await sha256(token);
+    const sessionHash = await sha256(token);
     const user = this.sql.exec<UserRow>(`
       SELECT users.* FROM sessions JOIN users ON users.id = sessions.user_id
       WHERE token_hash = ? AND expires_at > ?
-    `, hash, Date.now()).toArray()[0];
-    return user ? publicUser(user) : null;
+    `, sessionHash, Date.now()).toArray()[0];
+    return user ? { user: publicUser(user), sessionHash } : null;
+  }
+
+  async authenticate(token: string | null): Promise<PublicUser | null> {
+    return (await this.authenticateSession(token))?.user ?? null;
+  }
+
+  allowGameCreate(userId: string): { ok: true } | { ok: false; status: 409 | 429; code: string; error: string } {
+    try {
+      this.consumeRateLimit(`create-game:${userId}`, 20, HOUR);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 429) {
+        return { ok: false, status: 429, code: error.code, error: error.message };
+      }
+      throw error;
+    }
+    const { count } = this.sql.exec<{ count: number }>(`
+      SELECT COUNT(*) AS count FROM game_index
+      WHERE user_id = ? AND your_seat = 0 AND status IN ('waiting', 'active')
+    `, userId).one();
+    if (count >= 10) {
+      return { ok: false, status: 409, code: "hosted_game_limit", error: "Finish an existing hosted game before creating another" };
+    }
+    return { ok: true };
   }
 
   findLobby(hash: string): string | null {
@@ -132,10 +155,14 @@ export class DirectoryObject extends DurableObject<Env> {
     if (notice) this.ctx.waitUntil(this.deliver({ ...notice, gameId: game.id, title: game.title }));
   }
 
+  private async requireSession(request: Request): Promise<{ user: PublicUser; sessionHash: string }> {
+    const session = await this.authenticateSession(sessionToken(request));
+    if (!session) throw new ApiError(401, "sign_in_required", "Sign in required");
+    return session;
+  }
+
   private async requireUser(request: Request): Promise<PublicUser> {
-    const user = await this.authenticate(sessionToken(request));
-    if (!user) throw new ApiError(401, "sign_in_required", "Sign in required");
-    return user;
+    return (await this.requireSession(request)).user;
   }
 
   private async register(request: Request): Promise<Response> {
@@ -193,7 +220,13 @@ export class DirectoryObject extends DurableObject<Env> {
 
   private async logout(request: Request): Promise<Response> {
     const token = sessionToken(request);
-    if (token) this.sql.exec("DELETE FROM sessions WHERE token_hash = ?", await sha256(token));
+    if (token) {
+      const hash = await sha256(token);
+      this.ctx.storage.transactionSync(() => {
+        this.sql.exec("DELETE FROM subscriptions WHERE session_hash = ?", hash);
+        this.sql.exec("DELETE FROM sessions WHERE token_hash = ?", hash);
+      });
+    }
     const response = json({ ok: true });
     response.headers.append("Set-Cookie", sessionCookie("", 0));
     return response;
@@ -266,7 +299,7 @@ export class DirectoryObject extends DurableObject<Env> {
   }
 
   private async subscribe(request: Request): Promise<Response> {
-    const user = await this.requireUser(request);
+    const { user, sessionHash } = await this.requireSession(request);
     const subscription = subscriptionFrom(await readJson(request));
     this.ctx.storage.transactionSync(() => {
       const existing = this.sql.exec<{ user_id: string }>("SELECT user_id FROM subscriptions WHERE endpoint = ?",
@@ -277,9 +310,10 @@ export class DirectoryObject extends DurableObject<Env> {
         throw new ApiError(409, "subscription_limit", "Remove a push subscription before adding another");
       }
       this.sql.exec(`
-        INSERT INTO subscriptions VALUES (?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET
-        user_id = excluded.user_id, subscription = excluded.subscription
-      `, subscription.endpoint, user.id, JSON.stringify(subscription));
+        INSERT INTO subscriptions (endpoint, user_id, subscription, session_hash) VALUES (?, ?, ?, ?)
+        ON CONFLICT(endpoint) DO UPDATE SET
+          user_id = excluded.user_id, subscription = excluded.subscription, session_hash = excluded.session_hash
+      `, subscription.endpoint, user.id, JSON.stringify(subscription), sessionHash);
     });
     return json({ ok: true }, 201);
   }

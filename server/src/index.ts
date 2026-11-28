@@ -40,13 +40,18 @@ const GAME_ROUTES: Record<string, string> = {
   "POST lobby": "/lobby", "DELETE lobby": "/lobby",
 };
 
-async function requireUser(request: Request, env: Env): Promise<string> {
-  const user = await directory(env).authenticate(sessionToken(request));
-  if (!user) throw new ApiError(401, "sign_in_required", "Sign in required");
-  return user.id;
+async function requireSession(request: Request, env: Env) {
+  const session = await directory(env).authenticateSession(sessionToken(request));
+  if (!session) throw new ApiError(401, "sign_in_required", "Sign in required");
+  return session;
 }
 
-async function forward(request: Request, env: Env, id: string, target: string, userId: string | null, inviteHash: string | null = null) {
+async function requireUser(request: Request, env: Env): Promise<string> {
+  return (await requireSession(request, env)).user.id;
+}
+
+async function forward(request: Request, env: Env, id: string, target: string, userId: string | null,
+  inviteHash: string | null = null, sessionHash: string | null = null) {
   const url = new URL(request.url);
   url.pathname = target;
   const headers = new Headers();
@@ -57,6 +62,7 @@ async function forward(request: Request, env: Env, id: string, target: string, u
   headers.set("X-Westbound-Game", id);
   if (userId) headers.set("X-Westbound-User", userId);
   if (inviteHash) headers.set("X-Westbound-Invite-Hash", inviteHash);
+  if (sessionHash) headers.set("X-Westbound-Session-Hash", sessionHash);
   return env.GAMES.getByName(id).fetch(new Request(url, { method: request.method, headers, body: await readBoundedBody(request) }));
 }
 
@@ -88,6 +94,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
   if (key === "POST /api/games") {
     const userId = await requireUser(request, env);
+    const allowed = await directory(env).allowGameCreate(userId);
+    if (!allowed.ok) throw new ApiError(allowed.status, allowed.code, allowed.error);
     return issueInvite(request, env, crypto.randomUUID(), userId, "/create");
   }
 
@@ -113,7 +121,8 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   const socket = /^\/ws\/games\/([a-f0-9-]{36})$/.exec(pathname);
   if (socket && method === "GET") {
-    return forward(request, env, socket[1], "/ws", await requireUser(request, env));
+    const session = await requireSession(request, env);
+    return forward(request, env, socket[1], "/ws", session.user.id, null, session.sessionHash);
   }
   return notFound();
 }

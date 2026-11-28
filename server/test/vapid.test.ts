@@ -29,15 +29,23 @@ test("VAPID adapter encrypts and signs a push using ephemeral test keys", async 
   };
   const message = { gameId: "test-game", title: "Sample match", kind: "your_turn" as const,
     turn: 1, deadline: Date.now() + 60_000, userId: "test-seat" };
+  const canceled: number[] = [];
+  const responseWithBody = (status: number) => new Response(new ReadableStream({
+    start(controller) { controller.enqueue(new Uint8Array([1, 2, 3])); },
+    cancel() { canceled.push(status); },
+  }), { status });
   const outbound = vi.fn<typeof fetch>()
-    .mockResolvedValueOnce(new Response(null, { status: 201 }))
-    .mockResolvedValueOnce(new Response(null, { status: 410 }));
+    .mockResolvedValueOnce(responseWithBody(201))
+    .mockResolvedValueOnce(responseWithBody(410))
+    .mockResolvedValueOnce(responseWithBody(500));
   vi.stubGlobal("fetch", outbound);
   try {
     expect(await notifier.send(subscription, message)).toBe("sent");
     expect(await notifier.send(subscription, message)).toBe("expired");
+    await expect(notifier.send(subscription, message)).rejects.toThrow("Push service returned 500");
     expect(await notifier.send(subscription, { ...message, deadline: 0 })).toBe("disabled");
-    expect(outbound).toHaveBeenCalledTimes(2);
+    expect(outbound).toHaveBeenCalledTimes(3);
+    expect(canceled).toEqual([201, 410, 500]);
     const [endpoint, init] = outbound.mock.calls[0];
     expect(endpoint).toBe(subscription.endpoint);
     expect(init).toMatchObject({

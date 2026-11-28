@@ -21,6 +21,19 @@ export async function sha256(value: string): Promise<string> {
   return bytesToBase64Url(new Uint8Array(digest));
 }
 
+export async function deriveTurnSeeds(secret: string, fromTurn: number, count: number): Promise<Map<number, number>> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  const seeds = new Map<number, number>();
+  for (let turn = fromTurn; turn < fromTurn + count; turn++) {
+    const digest = await crypto.subtle.sign("HMAC", key, encoder.encode(`westbound-turn:${turn}`));
+    seeds.set(turn, new DataView(digest).getUint32(0, false));
+  }
+  return seeds;
+}
+
 export async function derivePassword(password: string, salt: string): Promise<string> {
   let material = new TextEncoder().encode(password);
   const baseSalt = base64UrlToBytes(salt);

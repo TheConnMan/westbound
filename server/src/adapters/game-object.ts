@@ -5,23 +5,27 @@ import {
 import {
   advanceBots, advanceClock, assertLobbyLink, claimSeat, createLobby, currentSeat,
   GameError, hostStart, openSeats, queueReclaim, roundOf, setLobbyLink, startIfFull, submitTurn,
-  type Changes, type Match, type Seat, type Timing, type TurnRecord,
+  type Changes, type Match, type Seat, type SeedProvider, type Timing, type TurnRecord,
 } from "../domain/game";
 import { IllegalActions, type GameRules, type Json } from "../domain/ports";
 import { directory, type Env, type GameProjection } from "./contracts";
-import { sha256 } from "./crypto";
+import { deriveTurnSeeds, randomToken, sha256 } from "./crypto";
 import { ApiError, badRequest, cursor, handle, json, notFound, readJson } from "./http";
-import { migrate } from "./migrations";
+import { applyMigrations, migrate } from "./migrations";
 import { GAME_MIGRATIONS } from "./schema";
 
 type RequestReceipt = { userId: string; requestId: string; fingerprint: string };
-type Edit = (match: Match, changes: Changes, now: number) => void;
+type Edit = (match: Match, changes: Changes, now: number, seedFor: SeedProvider) => void;
 type StoredGame = { match_json: string; published_revision: number };
 type StoredMessage = { [Key in keyof ChatMessage]: ChatMessage[Key] };
 type StoredTurn = { turn: number; round: number; seat: number; kind: TurnRecord["kind"]; actions: string; seed: number; events: string; completedAt: number };
+type SocketAttachment = { userId: string; sessionHash: string; issuedAt: number };
 
 const PAGE_SIZE = 100;
 const PUBLISH_RETRY_MS = 1000;
+const WS_MAX_AGE_MS = 60 * 60 * 1000;
+
+class MissingSeedError extends Error {}
 
 function intSetting(value: string | undefined, defaultValue: number, min: number, max: number): number {
   const number = value === undefined ? defaultValue : Number(value);
@@ -71,15 +75,31 @@ function convertGameError(error: GameError): ApiError {
 }
 
 export class GameObject extends DurableObject<Env> {
+  private migrated = false;
+
   constructor(ctx: DurableObjectState, env: Env, private readonly rules: GameRules,
     private readonly chatResponder: ChatResponder) {
     super(ctx, env);
-    migrate(ctx.storage, GAME_MIGRATIONS);
-    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
   private get sql(): SqlStorage {
     return this.ctx.storage.sql;
+  }
+
+  private hasSchema(): boolean {
+    if (this.migrated) return true;
+    if (this.sql.databaseSize === 0) return false;
+    const hasTable = this.sql.exec(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'",
+    ).toArray().length > 0;
+    if (!hasTable) return false;
+    migrate(this.ctx.storage, GAME_MIGRATIONS);
+    this.migrated = true;
+    return true;
+  }
+
+  private ensureExisting(): void {
+    if (!this.hasSchema()) notFound();
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -100,6 +120,7 @@ export class GameObject extends DurableObject<Env> {
     const { method } = request;
     const key = `${method} ${url.pathname}`;
     if (key === "POST /create") return this.create(request, userId, hash);
+    this.ensureExisting();
     if (key === "GET /lobby" || key === "POST /claim") {
       if (!hash) notFound();
       if (method === "POST") {
@@ -166,18 +187,29 @@ export class GameObject extends DurableObject<Env> {
     const id = request.headers.get("X-Westbound-Game");
     if (!userId || !id || !hash) notFound();
     const now = Date.now();
+    const masterSeed = randomToken(32);
     const match = createLobby({
-      id, title, hostId: userId, seed: crypto.getRandomValues(new Uint32Array(1))[0], rulesVersion: this.rules.version,
+      id, title, hostId: userId, seed: masterSeed, rulesVersion: this.rules.version,
       config: { seatCount, options: body.config ?? null },
       timing: timingFrom(this.env), inviteHash: hash,
     }, seatCount, aiSeats, now);
+    const seeds = openSeats(match).length === 0 ? await deriveTurnSeeds(masterSeed, 0, 25) : null;
+    const seedFor: SeedProvider = (turn) => {
+      const value = seeds?.get(turn);
+      if (value === undefined) throw new Error(`Missing derived seed for turn ${turn}`);
+      return value;
+    };
     this.ctx.storage.transactionSync(() => {
-      if (this.readStored()) throw new ApiError(409, "game_exists", "This game already exists");
+      applyMigrations(this.sql, GAME_MIGRATIONS);
+      if (this.sql.exec("SELECT 1 FROM game WHERE singleton = 1").toArray().length > 0) {
+        throw new ApiError(409, "game_exists", "This game already exists");
+      }
       const changes: Changes = { turns: [], snapshots: [] };
-      startIfFull(match, this.rules, changes);
-      advanceBots(match, this.rules, changes, now);
+      startIfFull(match, this.rules, changes, seedFor);
+      advanceBots(match, this.rules, changes, now, seedFor);
       this.persist(match, changes, now);
     });
+    this.migrated = true;
     await this.publish();
     return json({ game: this.view(match, userId) }, 201);
   }
@@ -205,13 +237,13 @@ export class GameObject extends DurableObject<Env> {
     const receipt = requestId === undefined ? undefined : {
       userId, requestId, fingerprint: await sha256(JSON.stringify([expectedTurn, actions, rulesVersion])),
     };
-    const match = await this.edit((game, changes, now) => {
+    const match = await this.edit((game, changes, now, seedFor) => {
       const seat = member(game, userId);
       if (rulesVersion !== undefined && rulesVersion !== game.rulesVersion) {
         throw new ApiError(409, "rules_version_mismatch", "Refresh to load the game's rules version");
       }
       try {
-        submitTurn(game, this.rules, changes, seat, expectedTurn, actions, now);
+        submitTurn(game, this.rules, changes, seat, expectedTurn, actions, now, seedFor);
       } catch (error) {
         if (error instanceof IllegalActions) throw new ApiError(422, "illegal_actions", error.message);
         throw error;
@@ -247,6 +279,7 @@ export class GameObject extends DurableObject<Env> {
   }
 
   private readStored(): StoredGame | undefined {
+    if (!this.hasSchema()) return undefined;
     return this.sql.exec<StoredGame>("SELECT match_json, published_revision FROM game WHERE singleton = 1").toArray()[0];
   }
 
@@ -272,8 +305,30 @@ export class GameObject extends DurableObject<Env> {
     `, JSON.stringify(match));
   }
 
+  private async runWithSeeds<T>(action: (seedFor: SeedProvider) => T): Promise<T> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const stored = this.readStored();
+      if (!stored) notFound();
+      const preview = JSON.parse(stored.match_json) as Match;
+      const fromTurn = preview.status === "waiting" ? 0 : preview.turn;
+      const seeds = await deriveTurnSeeds(String(preview.seed), fromTurn, 26);
+      const seedFor: SeedProvider = (turn) => {
+        const value = seeds.get(turn);
+        if (value === undefined) throw new MissingSeedError();
+        return value;
+      };
+      try {
+        return this.ctx.storage.transactionSync(() => action(seedFor));
+      } catch (error) {
+        if (error instanceof MissingSeedError) continue;
+        throw error;
+      }
+    }
+    throw new Error("Could not derive turn seeds for concurrent updates");
+  }
+
   private async edit(apply: Edit, receipt?: RequestReceipt): Promise<Match> {
-    const { match, changed } = this.ctx.storage.transactionSync(() => {
+    const { match, changed } = await this.runWithSeeds((seedFor) => {
       const match = this.load();
       if (receipt) {
         const existing = this.sql.exec<{ fingerprint: string; match_json: string }>(
@@ -290,9 +345,9 @@ export class GameObject extends DurableObject<Env> {
       this.assertRulesAvailable(match);
       const changes: Changes = { turns: [], snapshots: [] };
       const now = Date.now();
-      apply(match, changes, now);
-      startIfFull(match, this.rules, changes);
-      advanceBots(match, this.rules, changes, now);
+      apply(match, changes, now, seedFor);
+      startIfFull(match, this.rules, changes, seedFor);
+      advanceBots(match, this.rules, changes, now, seedFor);
       this.persist(match, changes, now);
       if (receipt) {
         this.sql.exec("INSERT INTO turn_receipts VALUES (?, ?, ?, ?)",
@@ -314,19 +369,27 @@ export class GameObject extends DurableObject<Env> {
   }
 
   async alarm(): Promise<void> {
-    const changed = this.ctx.storage.transactionSync(() => {
-      const stored = this.readStored();
-      if (!stored) return null;
-      const match = JSON.parse(stored.match_json) as Match;
-      this.assertRulesAvailable(match);
-      const changes: Changes = { turns: [], snapshots: [] };
-      const now = Date.now();
-      const clockAdvanced = advanceClock(match, this.rules, changes, now);
-      const botsAdvanced = advanceBots(match, this.rules, changes, now);
-      if (!clockAdvanced && !botsAdvanced) return null;
-      this.persist(match, changes, now);
-      return match;
-    });
+    if (!this.hasSchema()) return;
+    const stored = this.readStored();
+    if (!stored) return;
+    const preview = JSON.parse(stored.match_json) as Match;
+    let changed: Match | null = null;
+    if (preview.status === "active") {
+      changed = await this.runWithSeeds((seedFor) => {
+        const current = this.readStored();
+        if (!current) return null;
+        const match = JSON.parse(current.match_json) as Match;
+        if (match.status !== "active") return null;
+        this.assertRulesAvailable(match);
+        const changes: Changes = { turns: [], snapshots: [] };
+        const now = Date.now();
+        const clockAdvanced = advanceClock(match, this.rules, changes, now, seedFor);
+        const botsAdvanced = advanceBots(match, this.rules, changes, now, seedFor);
+        if (!clockAdvanced && !botsAdvanced) return null;
+        this.persist(match, changes, now);
+        return match;
+      });
+    }
     if (changed) this.broadcast(this.update("game.updated", changed));
     await this.publish();
   }
@@ -415,8 +478,12 @@ export class GameObject extends DurableObject<Env> {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       throw new ApiError(426, "upgrade_required", "A WebSocket upgrade is required");
     }
+    const sessionHash = request.headers.get("X-Westbound-Session-Hash");
+    if (!sessionHash) throw new ApiError(401, "sign_in_required", "Sign in required");
+    this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
+    pair[1].serializeAttachment({ userId: seat.userId!, sessionHash, issuedAt: Date.now() } satisfies SocketAttachment);
     pair[1].send(JSON.stringify({ ...this.update("game.ready", match), yourSeat: seat.seat }));
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
@@ -427,8 +494,18 @@ export class GameObject extends DurableObject<Env> {
 
   private broadcast(message: object): void {
     const data = JSON.stringify(message);
+    const cutoff = Date.now() - WS_MAX_AGE_MS;
     for (const socket of this.ctx.getWebSockets()) {
       if (socket.readyState !== WebSocket.OPEN) continue;
+      const attachment = socket.deserializeAttachment() as SocketAttachment | null;
+      if (!attachment || typeof attachment.issuedAt !== "number" || attachment.issuedAt < cutoff) {
+        try {
+          socket.close(4001, "Session refresh required");
+        } catch {
+          // Ignore close failures on disconnecting sockets.
+        }
+        continue;
+      }
       try {
         socket.send(data);
       } catch {

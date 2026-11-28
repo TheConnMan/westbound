@@ -20,7 +20,7 @@ export interface Match {
   status: GameStatus;
   inviteHash: string | null;
   config: Json;
-  seed: number;
+  seed: string;
   rulesVersion: string;
   state: Json;
   scores: Json;
@@ -32,6 +32,8 @@ export interface Match {
   revision: number;
   lastActivity: number;
 }
+
+export type SeedProvider = (turn: number) => number;
 
 export interface Timing {
   turnMs: number;
@@ -121,9 +123,9 @@ export function hostStart(match: Match, userId: string, fillWithAi: boolean, lev
   }
 }
 
-export function startIfFull(match: Match, rules: GameRules, changes: Changes): void {
+export function startIfFull(match: Match, rules: GameRules, changes: Changes, seedFor: SeedProvider): void {
   if (match.status !== "waiting" || openSeats(match).length > 0) return;
-  match.state = rules.createGame(match.config, match.seed);
+  match.state = rules.createGame(match.config, seedFor(0));
   changes.snapshots.push({ turn: 0, state: match.state });
   match.inviteHash = null;
   if (rules.isOver(match.state)) {
@@ -144,18 +146,14 @@ export function currentSeat(match: Match): Seat | null {
   return match.seats[(roundOf(match) - 1 + offset) % match.seats.length];
 }
 
-function turnSeed(match: Match): number {
-  return (match.seed + Math.imul(match.turn, 0x9e3779b9)) >>> 0;
-}
-
 function finishGame(match: Match, rules: GameRules): void {
   match.status = "completed";
   match.scores = rules.score(match.state);
 }
 
 function completeTurn(match: Match, rules: GameRules, changes: Changes, seat: Seat,
-  kind: TurnRecord["kind"], actions: Json[], now: number): void {
-  const seed = turnSeed(match);
+  kind: TurnRecord["kind"], actions: Json[], now: number, seedFor: SeedProvider): void {
+  const seed = seedFor(match.turn);
   const { state, events } = rules.applyTurn(match.state, seat.seat, actions, seed);
   changes.turns.push({
     turn: match.turn, round: roundOf(match), seat: seat.seat, kind, actions, seed, events, completedAt: now,
@@ -170,13 +168,13 @@ function completeTurn(match: Match, rules: GameRules, changes: Changes, seat: Se
 }
 
 export function submitTurn(match: Match, rules: GameRules, changes: Changes, seat: Seat,
-  expectedTurn: number, actions: Json[], now: number): void {
+  expectedTurn: number, actions: Json[], now: number, seedFor: SeedProvider): void {
   if (match.turn !== expectedTurn) throw new GameError("stale_turn", "The game advanced; refresh and try again");
   const current = currentSeat(match);
   if (!current) throw new GameError("game_inactive", "This game is not active");
   if (current !== seat || seat.kind !== "human") throw new GameError("out_of_turn", "It is not your turn");
   if (match.deadline === null || now >= match.deadline) throw new GameError("deadline_elapsed", "The turn deadline passed");
-  completeTurn(match, rules, changes, seat, "human", actions, now);
+  completeTurn(match, rules, changes, seat, "human", actions, now, seedFor);
   seat.missedTurns = 0;
 }
 
@@ -187,11 +185,11 @@ export function queueReclaim(match: Match, seat: Seat): void {
   seat.reclaimPending = true;
 }
 
-export function advanceClock(match: Match, rules: GameRules, changes: Changes, now: number): boolean {
+export function advanceClock(match: Match, rules: GameRules, changes: Changes, now: number, seedFor: SeedProvider): boolean {
   const seat = currentSeat(match);
   if (!seat || match.deadline === null) return false;
   if (now >= match.deadline) {
-    completeTurn(match, rules, changes, seat, "timeout", [], now);
+    completeTurn(match, rules, changes, seat, "timeout", [], now, seedFor);
     seat.missedTurns++;
     if (seat.missedTurns >= match.timing.maxMisses) {
       seat.kind = "ai";
@@ -208,7 +206,7 @@ export function advanceClock(match: Match, rules: GameRules, changes: Changes, n
   return false;
 }
 
-export function advanceBots(match: Match, rules: GameRules, changes: Changes, now: number): boolean {
+export function advanceBots(match: Match, rules: GameRules, changes: Changes, now: number, seedFor: SeedProvider): boolean {
   let changed = false;
   // Bound each batch so an all-AI game can continue in a fresh alarm invocation.
   for (let i = 0; i < 24; i++) {
@@ -226,8 +224,8 @@ export function advanceBots(match: Match, rules: GameRules, changes: Changes, no
       match.notice = { userId: seat.userId!, kind: "your_turn", turn: match.turn, deadline: match.deadline };
       return true;
     }
-    const actions = rules.botTurn(match.state, seat.seat, turnSeed(match), seat.aiLevel!);
-    completeTurn(match, rules, changes, seat, "ai", actions, now);
+    const actions = rules.botTurn(match.state, seat.seat, seedFor(match.turn), seat.aiLevel!);
+    completeTurn(match, rules, changes, seat, "ai", actions, now, seedFor);
     changed = true;
   }
   return changed;

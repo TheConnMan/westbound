@@ -1,6 +1,6 @@
 # Westbound sync server
 
-The Worker handles HTTP and WebSocket entry points. The Directory Durable Object stores accounts, session hashes, lobby link hashes, push subscriptions, and each member's game index. A SQLite-backed Game Durable Object owns each game's seats, moves, snapshots, and chat. Both objects apply numbered SQL migrations on open.
+The Worker handles HTTP and WebSocket entry points. The Directory Durable Object stores accounts, session hashes, lobby link hashes, push subscriptions, and each member's game index. A SQLite-backed Game Durable Object owns each game's seats, moves, snapshots, and chat. The Directory applies numbered SQL migrations on open; Game objects apply migrations on validated creation and when opening an existing game, returning 404 without writing for unknown game IDs.
 
 ## Local development
 
@@ -15,9 +15,9 @@ Set the Worker secrets `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJE
 JSON writes have a 16 KiB limit. Responses use JSON except for WebSocket upgrades. Errors use `{ code, error }`. Authenticated routes accept the Secure, HttpOnly, SameSite=Lax `westbound_session` cookie or a bearer session token. The cookie value is the bearer token.
 
 1. `GET /api/health` returns `{ ok: true }`.
-2. `POST /api/auth/register` takes `{ username, displayName, password }` and returns `201 { user }`. `POST /api/auth/login` takes `{ username, password }` and returns `{ user }`. Both set the session cookie. `POST /api/auth/logout` revokes the presented session. `GET /api/me` returns `{ user }`.
+2. `POST /api/auth/register` takes `{ username, displayName, password }` and returns `201 { user }`. `POST /api/auth/login` takes `{ username, password }` and returns `{ user }`. Both set the session cookie. `POST /api/auth/logout` revokes the presented session and deletes push subscriptions registered by that session. `GET /api/me` returns `{ user }`.
 3. `GET /api/games` returns `{ games }` for the signed-in user. Each index row has `id`, `title`, `status`, `currentSeat`, `yourSeat`, and `lastActivity`.
-4. `POST /api/games` takes `{ title, seatCount, aiSeats?, config? }` and returns `201 { game, inviteUrl }`. An AI seat entry is `{ seat, level? }`. The creator sits at seat 0. The rules adapter receives `{ seatCount, options }`, with `config` passed as `options`.
+4. `POST /api/games` takes `{ title, seatCount, aiSeats?, config? }` and returns `201 { game, inviteUrl }`. An AI seat entry is `{ seat, level? }`. The creator sits at seat 0. The rules adapter receives `{ seatCount, options }`, with `config` passed as `options`. A user may host at most 10 waiting or active games (`409 hosted_game_limit`) and create at most 20 games per hour (`429 rate_limited`).
 5. `GET /api/lobbies/:token` is public and returns `{ gameId, title, openSeats, seatCount }`. `POST /api/lobbies/:token/claim` assigns the signed-in user the first vacant human seat and returns `{ game }`. A duplicate claim or an unavailable link returns 409. The link in `inviteUrl` uses `/join/:token` on the browser origin.
 6. `POST /api/games/:id/lobby` rotates or reopens the link and returns `{ game, inviteUrl }`. `DELETE /api/games/:id/lobby` closes it and returns `{ game }`. The host can do either while the game is waiting. `POST /api/games/:id/start` takes `{ fillWithAi?, aiLevel? }`. With `fillWithAi: true`, it fills vacancies before starting. Any claim or creation that fills all seats starts the game automatically.
 7. `GET /api/games/:id` returns `{ game }`. The view includes `id`, `title`, `hostId`, `status`, `rulesVersion`, `state`, `scores`, `seats`, `yourSeat`, `currentSeat`, `expectedTurn`, `round`, `deadline`, `revision`, `lastActivity`, and `lobbyOpen`. A seat has `seat`, `kind`, `userId`, `aiLevel`, `status`, `missedTurns`, and `reclaimPending`. The view includes `legalActions` if the rules adapter supports it and the viewer is the current human player. A waiting or completed game has no current seat, expected turn, or deadline. Deadlines and timestamps are Unix milliseconds.
@@ -30,7 +30,7 @@ JSON writes have a 16 KiB limit. Responses use JSON except for WebSocket upgrade
 
 ## WebSocket
 
-Connect to `/ws/games/:id` using the session cookie or bearer authentication. The server authenticates on connect. Close the socket when signing out.
+Connect to `/ws/games/:id` using the session cookie or bearer authentication. The server authenticates on connect and attaches the user ID, session hash, and connection time to the socket. Close the socket when signing out. To bound post-logout exposure without cross-object revocation, any socket older than one hour is closed (code `4001`) on the next broadcast; clients should reconnect to re-validate their session and poll for missed updates.
 
 1. `{ type: "game.ready", gameId, revision, latestTurn, yourSeat }` acknowledges the connection.
 2. `{ type: "game.updated", gameId, revision, latestTurn }` signals a change. Poll with your last applied turn and chat cursors to recover missed data on connect, on change, or about every 30 seconds when disconnected.
@@ -39,7 +39,7 @@ Connect to `/ws/games/:id` using the session cookie or bearer authentication. Th
 
 ## Decisions
 
-1. Seats are zero-based. The server numbers rounds and turns from 1. Turn 0 means the opening snapshot. In each round every seat plays once, and the starting seat advances by one. When the rules accept an empty action list, it advances the engine as a pass. Every adapter must support that pass. Seeds are unsigned 32-bit integers. The server derives and stores a separate seed for each committed turn and pins the rules version when creating the lobby.
+1. Seats are zero-based. The server numbers rounds and turns from 1. Turn 0 means the opening snapshot. In each round every seat plays once, and the starting seat advances by one. When the rules accept an empty action list, it advances the engine as a pass. Every adapter must support that pass. Seeds are unsigned 32-bit integers derived deterministically via HMAC-SHA-256 from a per-game secret master seed (never returned to clients) and the turn number. The server stores each committed turn's derived seed for replay and pins the rules version when creating the lobby.
 2. The default human turn is 12 hours, with a reminder one hour before expiry and an AI takeover after two consecutive misses. `TURN_DURATION_MS`, `REMINDER_LEAD_MS`, and `MAX_MISSED_TURNS` override those defaults for newly created games. A successful human turn or a reclaim resets the miss count. The AI controller uses the standard level and preserves the original user as occupant.
 3. The game transaction owns claims and lobby changes. The Directory holds a projection of the current link hash and membership. A game alarm retries a failed projection, and the Directory ignores older revisions. The Worker returns a shareable link when it creates or rotates it. The Worker stores only the hash.
 4. Consecutive AI turns run inline in batches of up to 24. The game alarm immediately continues a longer chain. Push delivery is best effort. The Directory removes expired subscriptions and limits outbound delivery to recognized browser push providers.

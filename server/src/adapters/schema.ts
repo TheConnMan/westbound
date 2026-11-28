@@ -25,6 +25,9 @@ export const DIRECTORY_MIGRATIONS = [`
     endpoint TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), subscription TEXT NOT NULL
   );
   CREATE INDEX subscriptions_owner ON subscriptions(user_id);
+`, `
+  ALTER TABLE subscriptions ADD COLUMN session_hash TEXT;
+  CREATE INDEX subscriptions_session ON subscriptions(session_hash);
 `];
 
 export const GAME_MIGRATIONS = [`
