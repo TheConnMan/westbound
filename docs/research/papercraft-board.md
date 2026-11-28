@@ -34,6 +34,6 @@ Build: one flap per gesture sized to the piece, seeded by id, through `createFla
 2. High Desert Noon: hard-noon light (rose-violet fill, umber shadows) over sand with ripple marks and dry washes; sandstone red, sage, turquoise and cream; saguaro crosses, red-rock outcrops, adobe box folds, canyon trestles, dust gusts.
 3. Winter Line: snow-bright light, lilac-blue shadows on blue-white ground; evergreen, barn red, brass player pieces; snow sheds over Sierra track, pine crosses, plow engines, chimney smoke; `H.mixMood` to lamp-lit night at round end. Low saturation makes six player colours harder, so shapes matter more.
 
-Proposed (pending Brian): Survey Atlas as the base, with seasons borrowing High Desert light in summer and Winter Line in winter.
+Proposed (pending the owner): Survey Atlas as the base, with seasons borrowing High Desert light in summer and Winter Line in winter.
 
 Standing check: capture a 390x844 full-board frame on every build and gate on draw calls, frame time and the kit's `measure.py` focus height.

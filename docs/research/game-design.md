@@ -1,6 +1,6 @@
 # Research: game design
 
-This report was written for a Diplomacy-style simultaneous-orders game. On 2026-11-28 Brian redirected: Westbound plays turn by turn, one seat at a time, asynchronous like Words with Friends, with the feel of a Total War style campaign map more than Diplomacy. Turns are seasons. The history, geography, map, economy and bot sections still apply; the simultaneous adjudication parts are kept only as a source of ideas (supports, standoffs, stakes).
+This report was written for a Diplomacy-style simultaneous-orders game. On 2026-11-28 the owner redirected: Westbound plays turn by turn, one seat at a time, asynchronous like Words with Friends, with the feel of a Total War style campaign map more than Diplomacy. Turns are seasons. The history, geography, map, economy and bot sections still apply; the simultaneous adjudication parts are kept only as a source of ideas (supports, standoffs, stakes).
 
 ## 1. Prior art
 
