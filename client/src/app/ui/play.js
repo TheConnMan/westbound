@@ -43,6 +43,7 @@ export function createPlay({ ctx, feed, mount, layer, loadBoard, onChange = () =
   let draft = { turn: null, seat: null, rulesVersion: null, actions: [], requestId: null };
   let boardHasDraft = false, submittedHere = null;
   let pending = null, selected = null, busy = false;
+  let summaryTurns = [];
   let summary = null, sinceOpen = false, revealed = new Set(), replayInfo = null, overShown = false;
   let sheet = null;
 
@@ -76,6 +77,10 @@ export function createPlay({ ctx, feed, mount, layer, loadBoard, onChange = () =
     working = true;
     try {
       do { again = false; await step(); } while (again && !dead);
+      if (!dead && mode === 'plan' && draft.actions.length) {
+        const p = M.tryPreview(base, seat(), draft.actions);
+        if (p) { board.setState(M.toBoardState(p.state, name)); boardHasDraft = true; }
+      }
     } catch (e) {
       console.error(e);
       notice(`Could not update the board: ${e.message ?? e}`);
@@ -98,18 +103,29 @@ export function createPlay({ ctx, feed, mount, layer, loadBoard, onChange = () =
         board.setState(M.toBoardState(snap.state, name));
         await replay(run, { first: true });
       }
-      shown = latest; base = view().state;
-      board.setState(M.toBoardState(base, name));
+      shown = latest; await settleBoardAt(latest);
     } else if (latest > shown) {
       const run = turns.filter((t) => t.turn > shown);
       const drawn = boardHasDraft && submittedHere != null && run[0].turn === submittedHere ? submittedHere : null;
       if (boardHasDraft && drawn == null) board.setState(M.toBoardState(base, name));
       boardHasDraft = false; clearPending(); select(null);
       await replay(run, { drawnTurn: drawn });
-      shown = latest; base = view().state; submittedHere = null;
-      board.setState(M.toBoardState(base, name));
+      shown = latest; submittedHere = null;
+      await settleBoardAt(latest);
     }
     settle(held);
+  }
+
+  /** Put the board and planning base at `turn`. A feed update that arrived mid-replay must not be drawn here:
+   *  the next pass replays it, so the board has to stop at the turn just shown. */
+  async function settleBoardAt(turn) {
+    if (M.latestTurnOf(feed.state.turns) === turn) base = view().state;
+    else {
+      const snap = await ctx.api.snapshot(gameId(), turn);
+      if (dead) return;
+      base = snap.state;
+    }
+    board.setState(M.toBoardState(base, name));
   }
 
   /** after any sync: pick the mode for the current view, reconciling a draft the game moved under */
@@ -160,8 +176,11 @@ export function createPlay({ ctx, feed, mount, layer, loadBoard, onChange = () =
   async function replay(run, { first = false, drawnTurn = null } = {}) {
     const others = run.filter((t) => t.turn !== drawnTurn);
     const events = M.eventsFor(run, { drawnTurn });
+    const yours = run.filter((t) => t.seat === view().yourSeat).at(-1);
+    summaryTurns = first ? [...others]
+      : yours ? others.filter((t) => t.turn > yours.turn) : [...summaryTurns, ...others];
     if (others.length) {
-      summary = M.summarize(others, view());
+      summary = M.summarize(summaryTurns, view());
       revealed = new Set();
       sinceOpen = true;
     }
@@ -310,9 +329,16 @@ export function createPlay({ ctx, feed, mount, layer, loadBoard, onChange = () =
       if (e.status === 409 && e.code === 'rules_version_mismatch') { notice('This game uses a newer version of the rules. Reloading.'); setTimeout(() => location.reload(), 1200); return; }
       if (e.status === 409) {
         // the game moved: refresh, replay what happened, then keep or drop the draft (settle decides)
-        draft.requestId = null; save();
-        render();
+        const sentFor = draft.turn;
+        if (e.code === 'request_id_reused') draft.requestId = null;
+        save(); render();
         await feed.poll();
+        const now = view();
+        if (now && now.currentSeat === now.yourSeat && now.expectedTurn === sentFor) {
+          notice(`${e.message}. Your turn was not sent.`);
+        } else {
+          draft.requestId = null; save();
+        }
         return;
       }
       if (e.status === 422) notice(`The rules refused this turn: ${e.message}. Undo an action and try again.`);
