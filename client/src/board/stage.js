@@ -254,11 +254,12 @@ export function createStage(container, { phone = false, season = 'autumn', reduc
     flaps.flush(time);
   }
   let lastFrame = performance.now();
+  let frameHook = null;           // set only by the ?perf readout: called with the tick time after a rendered frame, null on an idle tick
   renderer.setAnimationLoop((now) => {
     if (!auto) return;
     step(Math.min(0.05, Math.max(0, (now - last) / 1000))); last = now;
-    if (dirty || busy()) { render(); stats.frameMs.push(now - lastFrame); if (stats.frameMs.length > 240) stats.frameMs.shift(); lastFrame = now; }
-    else lastFrame = now;
+    if (dirty || busy()) { render(); stats.frameMs.push(now - lastFrame); if (stats.frameMs.length > 240) stats.frameMs.shift(); lastFrame = now; frameHook?.(now); }
+    else { lastFrame = now; frameHook?.(null); }
   });
   function resize() {
     box = size();
@@ -277,6 +278,7 @@ export function createStage(container, { phone = false, season = 'autumn', reduc
     get mood() { return moodNow; },
     at, after, cancel, live, stepHooks, busyHooks, flap, mixMood, flyTo, placeCamera, groundAt, toNdc, ease, easeIO,
     get flying() { return !!flight; },
+    set frameHook(fn) { frameHook = fn; },
     requestRender: () => { dirty = true; }, invalidateShadows: () => { shadowsDirty = true; dirty = true; },
     onTap: (fn) => { tapHandler = fn; }, onUserMove: (fn) => { userMoved = fn; },
     /** fixed-step clock for captures: stops the real-time loop, advances sec in steps of 1/fps, renders */

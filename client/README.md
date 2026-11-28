@@ -119,6 +119,25 @@ emblem, tie pattern), see `palette.js`.
    follow the view model; `overlay.js` prints track, closures, highlights and sketches as ribbons; `replay.js` turns
    events into beats; `board.js` is the public module; `demo.js` drives `board.html`.
 
+## Performance readout (`?perf`)
+
+Add `?perf` to any game URL, or to `board.html`, to pin a small paper slip to the top left (under the top line, clear of the
+action cards at the bottom). `?perf` is remembered for the browser session, so it survives the app's client-side navigation;
+`?perf=0` turns it off. Without it nothing is loaded and nothing runs per frame.
+
+It shows the device pixel ratio the page reports and the one the renderer draws at, the canvas size, the quality tier,
+draw calls and triangles of the last rendered frame, the GPU renderer string (when WebGL exposes it) and a short user agent.
+Frame times are measured only while the board animates: the board renders on demand, so an idle tick breaks the chain and
+the pause before a gesture is never counted. Median, 95th percentile and worst are shown over the last 120 frames and over
+the whole session, with the number of frames measured.
+
+**Bench** runs one fixed 8 second path (a slow pan over the whole map, then a zoom into Cheyenne) and shows its own
+frames, median, 95th, worst and most draw calls, with the package 7 gate (150 draws or fewer, median under 33 ms; a run
+under 10 frames reads "too few frames"). The camera returns to where it was. To compare two phones: open the game or
+`board.html?perf&phone`, wait for the board to settle, press Bench once and screenshot. The fold button on the slip
+hides everything but the Bench button. Headless Chrome on software GL manages about one frame a second, so its numbers
+only prove the readout works.
+
 # Westbound client: the game
 
 `index.html` is the game client (`src/app/`): sign in, the inbox of your games, lobbies, and the game screen with the

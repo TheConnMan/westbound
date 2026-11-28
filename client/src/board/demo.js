@@ -2,6 +2,7 @@
 // Query flags: season=spring|summer|autumn|fall|winter, phone, noreplay, sketch, reduced, capture (no autoplay; the
 // test drives the clock through window.__demo), noui.
 import { createBoard } from './board.js';
+import { perfRequested } from './perf-flag.js';
 import { seatStyle } from './palette.js';
 import { MAP } from './map.js';
 import { formatMoney } from '../../../packages/engine/src/money.ts';
@@ -122,6 +123,8 @@ function sketch() {
   sketched = true;
 }
 ui?.on((a) => { if (a === 'replay') replay(); else if (a === 'skip') board.skip(); else if (a === 'sketch') sketch(); });
+
+if (perfRequested()) import('./perf.js').then((m) => m.mountPerf(board));
 
 window.__board = board;
 window.__demo = {

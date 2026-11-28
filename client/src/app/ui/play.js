@@ -8,6 +8,7 @@
 import { h, append, clear, seatMark } from './dom.js';
 import * as M from '../play/model.js';
 import { cardIcon } from './icons.js';
+import { perfRequested } from '../../board/perf-flag.js';
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const newRequestId = () => (globalThis.crypto?.randomUUID?.() ?? `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`);
@@ -37,7 +38,7 @@ export function createPlay({ ctx, feed, mount, layer, loadBoard, onChange = () =
   layer.append(since, hint, banner, wait, plan, actcard, notices, sheetLayer);
 
   // ---- state ----
-  let board = null, boardLoading = null, dead = false;
+  let board = null, boardLoading = null, dead = false, unperf = null;
   let mode = 'loading';                 // loading | replay | plan | wait | over
   let shown = null, base = null;        // the server turn the board shows, and the engine state at it
   let draft = { turn: null, seat: null, rulesVersion: null, actions: [], requestId: null };
@@ -63,6 +64,7 @@ export function createPlay({ ctx, feed, mount, layer, loadBoard, onChange = () =
       if (dead) { b.dispose(); return null; }
       b.onTap((hit) => tap(hit));
       board = b;
+      if (perfRequested()) import('../../board/perf.js').then((m) => { if (dead) return; unperf = m.mountPerf(b, { host: layer }); }).catch((e) => console.error(e));
       try { window.__westboundBoard = b; window.__westboundPlay = testHooks; } catch { /* no window */ }
       plate.remove();
       return b;
@@ -604,7 +606,7 @@ export function createPlay({ ctx, feed, mount, layer, loadBoard, onChange = () =
   return {
     update() { if (!dead) { sync(); render(); } },
     openSheet, get mode() { return mode; },
-    destroy() { dead = true; closeSheet(); board?.dispose(); try { if (window.__westboundBoard === board) { delete window.__westboundBoard; delete window.__westboundPlay; } } catch { /* ignore */ } },
+    destroy() { dead = true; closeSheet(); unperf?.(); board?.dispose(); try { if (window.__westboundBoard === board) { delete window.__westboundBoard; delete window.__westboundPlay; } } catch { /* ignore */ } },
   };
 }
 
