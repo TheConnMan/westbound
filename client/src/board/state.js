@@ -14,7 +14,7 @@ import { townSlots, crewSpot, TOWN_SCALE } from './towns.js';
 import { bake } from './bake.js';
 import { makeOverlayAtlas, overlayMaterial, Ribbons } from './overlay.js';
 
-export const LEVELS = { office: ['office'], depot: ['office', 'depot'], grainElevator: ['office', 'depot', 'grainElevator'], freightYard: ['office', 'depot', 'freightYard'] };
+export const LEVELS = { office: ['office'], depot: ['office', 'depot'], grain_elevator: ['office', 'depot', 'grain_elevator'], freight_yard: ['office', 'depot', 'freight_yard'] };
 export const crewKey = (owner, crewId) => `${owner}:${crewId}`;
 export const normSeason = (s) => (s === 'fall' ? 'autumn' : s);
 
@@ -93,10 +93,10 @@ export class StateLayer {
         paints: { front: K.paintDepotFront(BUILD, n.name, seat), gable: K.paintBoards('#d4b47c', { seed: 19 }), roof: K.paintRoof(BUILD.roofB, 5) } });
       add(d, slot(1), { scale: TOWN_SCALE, yaw: J() * 0.16 });
       add(this.stamp('tower', () => [K.towerOutline(), K.paintTower(BUILD)], { cross: true }), slot(2), { scale: 1.3, yaw: 0.4 });
-    } else if (level === 'grainElevator') {
+    } else if (level === 'grain_elevator') {
       add(this.box(`elevator${owner}`, { w: 1.3, d: 1.3, wallH: 3.2, roofH: 0.6 }, { front: K.paintElevatorFront(BUILD, seat), gable: K.paintBoards('#a8664a', { seed: 54 }), roof: K.paintRoof(BUILD.tin, 55) }), slot(3), { scale: TOWN_SCALE });
       add(this.box(`annex${owner}`, { w: 1.6, d: 1.2, wallH: 1.0, roofH: 0.4 }, { front: K.paintBoards('#b9714f', { vertical: true, seed: 56 }), gable: K.paintBoards('#a8664a', { seed: 57 }), roof: K.paintRoof(BUILD.tin, 58) }), slot(3, 2.1, 0.5), { scale: TOWN_SCALE });
-    } else if (level === 'freightYard') {
+    } else if (level === 'freight_yard') {
       add(this.box(`freight${owner}`, { w: 3.2, d: 1.6, wallH: 1.05, roofH: 0.45 }, { front: K.paintFreightFront(BUILD, seat), gable: K.paintBoards('#c7b089', { vertical: true, seed: 62 }), roof: K.paintRoof(BUILD.tin, 63) }), slot(3), { scale: TOWN_SCALE });
       add(this.stamp(`crates${owner}`, () => K.cratesPiece(seat)), slot(4), { scale: 1.2 });
       add(this.stamp('derrick', () => K.derrickPiece()), slot(5), { scale: 1.1 });

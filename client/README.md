@@ -55,7 +55,7 @@ Headless Chrome without a GPU renders through SwiftShader, so build and frame ti
 # Westbound client: the board
 
 `src/board/` is the real game board, built with Vite and three.js r187 (no framework) on the same papercraft kit and the
-look the mock fixed. It covers the whole map from the rules' chain block, takes a view model from the client, replays
+look the mock fixed. It covers the whole map from the engine's map data, takes a view model from the client, replays
 engine events and draws drafts.
 
 ## Run
@@ -99,16 +99,18 @@ board.reducedMotion = true;    // camera cuts, pieces stand without springing
 board.stats(); board.dispose();
 ```
 
-Improvements are `office`, `depot`, `grainElevator` and `freightYard`; a town adds cards as it grows. Seasons are
+Improvements are `office`, `depot`, `grain_elevator` and `freight_yard`; a town adds cards as it grows. Seasons are
 `spring`, `summer`, `autumn` (or `fall`) and `winter`. Every seat has a colour and a printed shape (pennant cut,
 emblem, tie pattern), see `palette.js`.
 
 ## Files
 
-1. `topology.js` is generated from `docs/RULES.md` by `scripts/gen-topology.mjs`. It is the file to swap for the rules
-   engine's topology export.
+1. The map (nodes, segments, regions, contract terminals) is the engine's map data, imported from
+   `packages/engine/src/map-data.ts` by relative path; Vite compiles the TypeScript. Money on the board (sketch cost
+   slips, ledger slips) goes through the engine's `formatMoney`, so every amount is a round multiple of $10,000.
 2. `layout.js` holds the presentation coordinates for every node and the geography (rivers, lakes, ranges, patches,
-   labels, the Lakota and Eastern Shoshone overlays). `map.js` turns topology and layout into lanes and bridges.
+   labels, the Lakota and Eastern Shoshone overlays). `map.js` turns the engine's map and the layout into lanes and
+   bridges; a city prints at a size from its score value.
 3. `palette.js` holds the four season palettes and lights and the six seat styles. `pieces.js` holds every card's
    outline and painter.
 4. `ground.js` prints the plat; `scenery.js` places the season's standing cards; `bake.js` merges cards into atlas

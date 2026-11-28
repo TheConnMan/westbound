@@ -9,20 +9,16 @@ import { MAP, pathAlong, arcLength, along, laneFrom } from './map.js';
 import { seatStyle } from './palette.js';
 import { hinged } from './cards.js';
 import { LEVELS, crewKey, normSeason } from './state.js';
+import { CONTRACT_TEMPLATES } from '../../../packages/engine/src/map-data.ts';
+import { formatMoney } from '../../../packages/engine/src/money.ts';
 
 const TAG = 'replay';
 const clamp = THREE.MathUtils.clamp;
 export const OVERVIEW = { x: 0, z: -8, dist: 236 };
 
-// Contract template terminals in RULES order (local first, then regional): contract IDs are `${round}~${template}`.
-// Part of the topology the engine will export; swap with it.
-const CONTRACT_ENDS = [
-  ['omaha', 'north_platte'], ['sacramento', 'san_francisco'], ['kansas_city', 'abilene'], ['los_angeles', 'san_diego'], ['fort_worth', 'dodge_city'], ['portland', 'seattle'],
-  ['abilene', 'denver'], ['north_platte', 'ogden'], ['dodge_city', 'pueblo'], ['tucson', 'los_angeles'], ['sacramento', 'virginia_city'], ['pueblo', 'leadville'],
-  ['bismarck', 'deadwood'], ['boise', 'portland'], ['spokane', 'seattle'], ['ogden', 'san_francisco'],
-];
 const REASONS = { build: 'Track laid', rightOfWay: 'Right of way', develop: 'Improvement', toll: 'Toll', shipment: 'Freight paid', issueBond: 'Bond issued', repayBond: 'Bond repaid', rent: 'Rent', interest: 'Interest' };
-const money = (n) => `${n < 0 ? '-' : '+'}$${Math.abs(n)}`;
+// engine units reach the screen only through the engine's formatMoney: round multiples of $10,000
+const money = (n) => `${n < 0 ? '-' : '+'}${formatMoney(Math.abs(n))}`;
 
 /** events -> beats: each map or lifecycle event carries the ledger events after it */
 export function toBeats(events) {
@@ -52,7 +48,7 @@ export function shipmentPath(ev) {
   const ids = (ev.edgeIds || []).filter((id) => MAP.edges.has(id));
   if (!ids.length) return null;
   const e0 = MAP.edges.get(ids[0]);
-  const tpl = Number(String(ev.contractId ?? '').split('~')[1]), ends = CONTRACT_ENDS[tpl];
+  const tpl = CONTRACT_TEMPLATES[Number(String(ev.contractId ?? '').split('~')[1])], ends = tpl && [tpl.origin, tpl.destination];
   let from = ends && (ends[0] === e0.a || ends[0] === e0.b) ? ends[0] : ends && (ends[1] === e0.a || ends[1] === e0.b) && ids.length === 1 ? ends[1] : null;
   if (!from) {
     if (ids.length > 1) { const e1 = MAP.edges.get(ids[1]); from = e1.a === e0.a || e1.b === e0.a ? e0.b : e0.a; } else from = e0.a;

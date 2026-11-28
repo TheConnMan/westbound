@@ -20,7 +20,7 @@ export function clearAt(x, z, m = 1.2, { lanes = true, water = true, nodes = 4.5
 }
 /** the plate label of a city sits below its ring: keep pieces off it */
 export function labelBox(n) {
-  const w = n.name.length * 0.62 * (n.value >= 3 ? 1.25 : 1.05) + 1.2, z = n.z + 4.6 + n.value * 0.35;
+  const w = n.name.length * 0.62 * (n.size >= 3 ? 1.25 : 1.05) + 1.2, z = n.z + 4.6 + n.size * 0.35;
   return { x0: n.x - w / 2, x1: n.x + w / 2, z0: z - 1.0, z1: z + 1.0 };
 }
 export const inLabel = (x, z, pad = 0.6) => {

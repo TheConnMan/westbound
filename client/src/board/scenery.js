@@ -172,14 +172,14 @@ export function* buildScenery({ S, season, paper, res = 1, phone = false }) {
   const MINES = new Set(['deadwood', 'leadville', 'virginia_city', 'helena']);
   for (const n of MAP.nodes.values()) {
     if (n.kind !== 'city') continue;
-    const slots = townSlots(n.id).gen, count = { 4: 12, 3: 9, 2: 6, 1: 4 }[n.value] ?? 6;
+    const slots = townSlots(n.id).gen, count = { 4: 12, 3: 9, 2: 6, 1: 4 }[n.size] ?? 6;
     for (let i = 0; i < Math.min(count, slots.length); i++) {
       const [x, z] = slots[i], yaw = (rnd() - 0.5) * 0.3;
       let piece;
       if (i === 0 && MINES.has(n.id)) { stamp(HEAD, x, z, { scale: 1.1 }); continue; }
-      if (i === 2 && n.value >= 3) piece = LIB.church[0].clone();
-      else if (i === 3 && n.value >= 3) { put(C.card(K.towerOutline(), null, { materials: LIB.towerMat, cross: true }), { x, z, yaw: crossYaw(), scale: 1.25 }); continue; }
-      else piece = (i % 2 === 0 || n.value <= 1 ? LIB.store : LIB.cabin)[Math.floor(rnd() * 97) % (i % 2 === 0 || n.value <= 1 ? LIB.store.length : LIB.cabin.length)].clone();
+      if (i === 2 && n.size >= 3) piece = LIB.church[0].clone();
+      else if (i === 3 && n.size >= 3) { put(C.card(K.towerOutline(), null, { materials: LIB.towerMat, cross: true }), { x, z, yaw: crossYaw(), scale: 1.25 }); continue; }
+      else piece = (i % 2 === 0 || n.size <= 1 ? LIB.store : LIB.cabin)[Math.floor(rnd() * 97) % (i % 2 === 0 || n.size <= 1 ? LIB.store.length : LIB.cabin.length)].clone();
       put(piece, { x, z, yaw, scale: TOWN_SCALE });
     }
     // a cottonwood or two at the edge of town

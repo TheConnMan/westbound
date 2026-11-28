@@ -293,7 +293,7 @@
    "seat": 2,
    "townId": "kansas_city",
    "owner": 2,
-   "improvement": "freightYard",
+   "improvement": "freight_yard",
    "previousImprovement": "depot"
   },
   {

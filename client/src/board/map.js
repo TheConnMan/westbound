@@ -1,7 +1,18 @@
-// Westbound board: the map model the board draws from. Topology (swappable for the engine's export) plus the
+// Westbound board: the map model the board draws from. The engine's map data (nodes, segments, regions) plus the
 // presentation layout: node positions, a curve per lane, bridge sites, and the queries picking needs. No three.js.
-import { NODES, EDGES } from './topology.js';
+import { NODES as ENGINE_NODES, EDGES as ENGINE_EDGES, REGION_BY_ID } from '../../../packages/engine/src/map-data.ts';
 import { NODE_AT, BEND, RIVERS, LAKES } from './layout.js';
+
+// The engine's records in the board's shape. `value` is the city's score value; `size` (1 to 4) is how large the
+// town prints, from the smallest city value (3) to the largest (6).
+const NODES = ENGINE_NODES.map((n) => ({
+  id: n.id, name: n.name, kind: n.kind, region: n.regionId ? REGION_BY_ID[n.regionId].name : null,
+  value: n.value ?? 0, size: n.value ? Math.max(1, Math.min(4, n.value - 2)) : 0,
+}));
+const EDGES = ENGINE_EDGES.map((e) => ({
+  id: e.id, a: e.endpoints[0], b: e.endpoints[1], lane: e.lane, lanes: e.lanes, tier: e.tier,
+  bridge: e.bridge, winter: e.winterClosed, right: e.rightOfWay,
+}));
 
 // ---- polyline helpers ------------------------------------------------------------------------------------------
 export function catmull(pts, n) {   // a Catmull-Rom curve through the control points: track and rivers bend, never kink

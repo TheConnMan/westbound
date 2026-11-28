@@ -4,6 +4,7 @@
 import { createBoard } from './board.js';
 import { seatStyle } from './palette.js';
 import { MAP } from './map.js';
+import { formatMoney } from '../../../packages/engine/src/money.ts';
 import fixture from './fixtures/replay.json';
 
 const Q = new URLSearchParams(location.search);
@@ -65,7 +66,7 @@ function mountUI() {
     turn(seat) { const s = seatsBy.get(seat); $('.wb-turn').innerHTML = s ? `${flagSvg(seat)}<span><b>${s.name}</b> to play</span>` : ''; },
     ledger(ev) {
       const s = seatsBy.get(ev.owner), amt = ev.cashDelta || 0;
-      lines.unshift(`<li>${flagSvg(ev.owner)}<span>${s?.name.split(' ')[0] ?? 'Seat ' + ev.owner} · ${ev.reason}</span><span class="amt ${amt < 0 ? 'neg' : ''}">${amt < 0 ? '−' : '+'}$${Math.abs(amt)}</span></li>`);
+      lines.unshift(`<li>${flagSvg(ev.owner)}<span>${s?.name.split(' ')[0] ?? 'Seat ' + ev.owner} · ${ev.reason}</span><span class="amt ${amt < 0 ? 'neg' : ''}">${amt < 0 ? '−' : '+'}${formatMoney(Math.abs(amt))}</span></li>`);
       lines.length = Math.min(lines.length, 5);
       $('.wb-ledger').innerHTML = `<h2>Ledger</h2><ol>${lines.join('')}</ol>`;
     },

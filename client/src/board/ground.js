@@ -162,13 +162,13 @@ export function drawPlat(t, S, season) {
   // node marks: a city is an inked ring with a dot, a pass a chevron, a junction a small open circle
   for (const n of MAP.nodes.values()) {
     g.strokeStyle = rgba(S.ink, 0.6); g.lineWidth = 0.09 * ppu;
-    if (n.kind === 'city') { g.beginPath(); g.arc(X(n.x), Z(n.z), (2.4 + n.value * 0.3) * ppu, 0, 7); g.stroke(); g.fillStyle = rgba(S.ink, 0.55); g.beginPath(); g.arc(X(n.x), Z(n.z), 0.16 * ppu, 0, 7); g.fill(); }
+    if (n.kind === 'city') { g.beginPath(); g.arc(X(n.x), Z(n.z), (2.4 + n.size * 0.3) * ppu, 0, 7); g.stroke(); g.fillStyle = rgba(S.ink, 0.55); g.beginPath(); g.arc(X(n.x), Z(n.z), 0.16 * ppu, 0, 7); g.fill(); }
     else if (n.kind === 'pass') { g.strokeStyle = rgba(S.ink, 0.7); g.lineWidth = 0.11 * ppu; g.beginPath(); g.moveTo(X(n.x - 0.8), Z(n.z + 0.6)); g.lineTo(X(n.x), Z(n.z - 0.35)); g.lineTo(X(n.x + 0.8), Z(n.z + 0.6)); g.stroke(); }
     else { g.beginPath(); g.arc(X(n.x), Z(n.z), 0.55 * ppu, 0, 7); g.stroke(); }
   }
   // plate lettering: cities in spaced capitals below their ring, passes and junctions in italic
   for (const n of MAP.nodes.values()) {
-    if (n.kind === 'city') text(n.name.toUpperCase(), n.x, n.z + 4.6 + n.value * 0.35, { size: n.value >= 3 ? 1.25 : 1.05 });
+    if (n.kind === 'city') text(n.name.toUpperCase(), n.x, n.z + 4.6 + n.size * 0.35, { size: n.size >= 3 ? 1.25 : 1.05 });
     else text(n.name, n.x + 1.0, n.z + 1.9, { size: 0.68, italic: true, weight: 400, spacing: 0.05, alpha: 0.8, align: 'left' });
   }
   for (const [s, x, z, size] of REGION_LABELS) text(s.toUpperCase().split('').join(' '), x, z, { size, italic: true, weight: 400, spacing: 0.1, alpha: 0.42 });

@@ -13,8 +13,8 @@
 //   board.flyTo(target, dist) / board.overview()        camera; target is a node ID or { x, z }
 //   board.reducedMotion (get, set), board.stats(), board.dispose()
 //
-// The view model is the board's own; it is not the engine's state. Topology comes from topology.js (generated from
-// the rules; swap for the engine's export).
+// The view model is the board's own; it is not the engine's state. The map is the engine's map data (see map.js).
+// Costs and payouts are engine units; every label prints them through the engine's formatMoney.
 import { createStage } from './stage.js';
 import { SEASONS, SEASON_ORDER } from './palette.js';
 import { buildScenery } from './scenery.js';
@@ -24,9 +24,10 @@ import { StateLayer, toVM, emptyVM, crewKey, normSeason, LEVELS } from './state.
 import { Replayer, OVERVIEW } from './replay.js';
 import { Ribbons, overlayMaterial, makeSketchAtlas, labelQuad } from './overlay.js';
 import { MAP, pathAlong, laneFrom, distTo, along, arcLength } from './map.js';
+import { formatMoney } from '../../../packages/engine/src/money.ts';
 
-const IMPROVEMENT_NAMES = { office: 'Office', depot: 'Depot', grainElevator: 'Grain elevator', freightYard: 'Freight yard' };
-const NEXT_LEVEL = { null: 'office', office: 'depot', depot: 'grainElevator' };
+const IMPROVEMENT_NAMES = { office: 'Office', depot: 'Depot', grain_elevator: 'Grain elevator', freight_yard: 'Freight yard' };
+const NEXT_LEVEL = { null: 'office', office: 'depot', depot: 'grain_elevator' };
 const sceneryChunk = (x, z) => `${Math.floor((x + 104) / 70)}:${Math.floor((z + 156) / 99)}`;
 const idle = () => new Promise((r) => setTimeout(r, 0));
 
@@ -42,6 +43,9 @@ export async function createBoard(container, opts = {}) {
   const marks = new Ribbons(stage.scene, overlayMaterial(layer.atlas.texture, 2), { y: 0.02, order: 3, name: 'highlight' });
   const sketchMat = overlayMaterial(null, 3);
   const pencil = new Ribbons(stage.scene, sketchMat, { y: 0.024, order: 4, name: 'sketch' });
+  // cost slips draw over standing cards: a town's buildings must never hide what an action costs
+  const slipMat = overlayMaterial(null, 4); slipMat.depthTest = false;
+  const slips = new Ribbons(stage.scene, slipMat, { y: 0.026, order: 20, name: 'sketch-slips' });
   const timing = { scenery: {}, ground: {} };
 
   // ---- seasons: scenery and ground printed per season; the next one prints in the background ----
@@ -168,7 +172,8 @@ export async function createBoard(container, opts = {}) {
   function planDraft(actions, seat) {
     const pos = new Map(vm.crews), towns = new Map([...vm.towns].map(([k, v]) => [k, { ...v }]));
     const items = [];
-    const label = (a, fallback) => a.label ?? (a.cost != null ? `$${a.cost}${a.note ? ` ${a.note}` : ''}` : fallback);
+    const label = (a, fallback) => a.label ?? (a.cost != null ? `${formatMoney(a.cost)}${a.note ? ` ${a.note}` : ''}`
+      : a.payout != null ? `+${formatMoney(a.payout)}` : fallback);
     for (const a of actions || []) {
       const type = String(a.type || '').toLowerCase(), owner = a.owner ?? seat, k = crewKey(owner, a.crewId ?? 0);
       if (type === 'move') {
@@ -199,8 +204,8 @@ export async function createBoard(container, opts = {}) {
     const items = planDraft(actions, seat);
     const texts = items.map((it) => it.text).filter(Boolean);
     const atlas = makeSketchAtlas(texts);
-    sketchMat.map?.dispose(); sketchMat.map = atlas.texture; sketchMat.needsUpdate = true;
-    pencil.begin();
+    sketchMat.map?.dispose(); sketchMat.map = atlas.texture; sketchMat.needsUpdate = true; slipMat.map = atlas.texture; slipMat.needsUpdate = true;
+    pencil.begin(); slips.begin();
     let li = 0;
     for (const it of items) {
       let lx, lz;
@@ -208,19 +213,19 @@ export async function createBoard(container, opts = {}) {
         pencil.strip(it.pts, atlas.rows.pencil, { half: 0.8 });
         const S = arcLength(it.pts), p = along(it.pts, S, S.at(-1) / 2);
         lx = p.x; lz = p.z;
-      } else { const n = MAP.nodes.get(it.townId); pencil.sprite(n.x, n.z, 6.8, atlas.rows.ring); lx = n.x; lz = n.z + 7.4 + (n.value ?? 0) * 0.35; }
+      } else { const n = MAP.nodes.get(it.townId); pencil.sprite(n.x, n.z, 6.8, atlas.rows.ring); lx = n.x; lz = n.z + 7.4 + (n.size ?? 0) * 0.35; }
       if (it.text) {
         // a slip of paper lying on the line itself (scenery keeps clear of every lane), or under a town's plate
         const rc = atlas.rows.labels[li++], h = Math.max(1.7, stage.cam.dist / 50);
-        labelQuad(pencil, lx, lz, h, rc);
+        labelQuad(slips, lx, lz, h, rc);
       }
     }
-    pencil.end();
+    pencil.end(); slips.end();
     draft = { items, seat };
     stage.requestRender();
     return items.map(({ pts, ...rest }) => rest);
   }
-  function clearSketch() { draft = null; pencil.begin().end(); stage.requestRender(); }
+  function clearSketch() { draft = null; pencil.begin().end(); slips.begin().end(); stage.requestRender(); }
   function commitSketch() {
     if (!draft) return Promise.resolve(null);
     const events = [], base = { turn: 0, round: 0, seat: draft.seat };
