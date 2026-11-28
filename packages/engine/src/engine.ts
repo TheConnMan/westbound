@@ -284,7 +284,8 @@ export function createGame(config: GameConfig, seed: number): GameState {
   return state;
 }
 
-function computeAdjustedPayout(state: GameState, seat: number, templateIndex: number): number {
+// The payout a seat would receive for a contract template this round: season effects and its own upgrade bonus.
+export function computeAdjustedPayout(state: GameState, seat: number, templateIndex: number): number {
   const template = CONTRACT_TEMPLATES[templateIndex]!;
   let payout = template.basePayout;
 

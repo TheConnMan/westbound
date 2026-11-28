@@ -127,6 +127,7 @@ export {
   UPGRADE_SHIPMENT_BONUS,
   activeSeat,
   applyTurn,
+  computeAdjustedPayout,
   createGame,
   getBondInterest,
   getBuildPrice,
