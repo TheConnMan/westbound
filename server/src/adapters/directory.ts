@@ -1,0 +1,310 @@
+import { DurableObject } from "cloudflare:workers";
+import type { Notifier, PushMessage, PushSubscription } from "../domain/ports";
+import type { Env, GameProjection, PublicUser } from "./contracts";
+import { derivePassword, randomToken, sha256, verifyPassword } from "./crypto";
+import { ApiError, badRequest, handle, json, notFound, readJson } from "./http";
+import { migrate } from "./migrations";
+import { DIRECTORY_MIGRATIONS } from "./schema";
+
+const SESSION_COOKIE = "westbound_session";
+const SESSION_SECONDS = 30 * 24 * 60 * 60;
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+type UserRow = { id: string; username: string; display_name: string; password_salt: string; password_hash: string };
+type Attempt = { attempts: number; window_started_at: number; blocked_until: number };
+
+function publicUser(user: UserRow): PublicUser {
+  return { id: user.id, username: user.username, displayName: user.display_name };
+}
+
+function usernameOf(value: unknown): string {
+  const username = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (!/^[a-z0-9][a-z0-9_-]{2,23}$/.test(username)) badRequest("Username must be 3 to 24 letters, numbers, dashes, or underscores");
+  return username;
+}
+
+function sessionCookie(token: string, seconds: number): string {
+  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${seconds}`;
+}
+
+export function sessionToken(request: Request): string | null {
+  const bearer = request.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+  const cookie = request.headers.get("Cookie")?.split(";").map((part) => part.trim())
+    .find((part) => part.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1);
+  const token = bearer ?? cookie;
+  return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? token : null;
+}
+
+function pushEndpoint(value: unknown): string {
+  if (typeof value !== "string" || value.length > 2048) badRequest("Invalid push endpoint");
+  let url: URL;
+  try { url = new URL(value); } catch { badRequest("Invalid push endpoint"); }
+  const host = url.hostname;
+  const allowed = host === "fcm.googleapis.com" || host.endsWith(".push.services.mozilla.com") ||
+    host === "web.push.apple.com" || host.endsWith(".web.push.apple.com") || host.endsWith(".notify.windows.com");
+  if (!allowed || url.protocol !== "https:" || url.port || url.username || url.password || url.hash) {
+    badRequest("Unsupported push endpoint");
+  }
+  return url.href;
+}
+
+function subscriptionFrom(body: Record<string, unknown>): PushSubscription {
+  const endpoint = pushEndpoint(body.endpoint);
+  const keys = body.keys as PushSubscription["keys"] | undefined;
+  if (!keys || typeof keys.p256dh !== "string" || !/^B[A-Za-z0-9_-]{86}$/.test(keys.p256dh) ||
+    typeof keys.auth !== "string" || !/^[A-Za-z0-9_-]{22}$/.test(keys.auth)) {
+    badRequest("Invalid push subscription keys");
+  }
+  const expirationTime = body.expirationTime ?? null;
+  if (expirationTime !== null && (typeof expirationTime !== "number" || !Number.isSafeInteger(expirationTime) ||
+    expirationTime <= Date.now())) {
+    badRequest("Invalid push subscription expiry");
+  }
+  return { endpoint, expirationTime, keys: { p256dh: keys.p256dh, auth: keys.auth } };
+}
+
+export class DirectoryObject extends DurableObject<Env> {
+  constructor(ctx: DurableObjectState, env: Env, private readonly notifier: Notifier) {
+    super(ctx, env);
+    migrate(ctx.storage, DIRECTORY_MIGRATIONS);
+  }
+
+  private get sql(): SqlStorage {
+    return this.ctx.storage.sql;
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    return handle(async () => {
+      const path = new URL(request.url).pathname;
+      const key = `${request.method} ${path}`;
+      switch (key) {
+        case "POST /api/auth/register": return this.register(request);
+        case "POST /api/auth/login": return this.login(request);
+        case "POST /api/auth/logout": return this.logout(request);
+        case "GET /api/me": return json({ user: await this.requireUser(request) });
+        case "GET /api/games": return this.listGames(request);
+        case "GET /api/push/key": return json({ publicKey: this.env.VAPID_PUBLIC_KEY ?? null });
+        case "POST /api/push/subscriptions": return this.subscribe(request);
+        case "DELETE /api/push/subscriptions": return this.unsubscribe(request);
+        default: return notFound();
+      }
+    });
+  }
+
+  async authenticate(token: string | null): Promise<PublicUser | null> {
+    if (!token) return null;
+    const hash = await sha256(token);
+    const user = this.sql.exec<UserRow>(`
+      SELECT users.* FROM sessions JOIN users ON users.id = sessions.user_id
+      WHERE token_hash = ? AND expires_at > ?
+    `, hash, Date.now()).toArray()[0];
+    return user ? publicUser(user) : null;
+  }
+
+  findLobby(hash: string): string | null {
+    return this.sql.exec<{ game_id: string }>("SELECT game_id FROM game_projection WHERE invite_hash = ?", hash)
+      .toArray()[0]?.game_id ?? null;
+  }
+
+  syncGame(game: GameProjection): void {
+    const notice = this.ctx.storage.transactionSync(() => {
+      const previous = this.sql.exec<{ revision: number; last_notice: number }>(
+        "SELECT revision, last_notice FROM game_projection WHERE game_id = ?", game.id,
+      ).toArray()[0];
+      if (previous && previous.revision >= game.revision) return null;
+      const noticeNumber = game.notice ? game.notice.turn * 2 + Number(game.notice.kind === "deadline_soon") : 0;
+      const lastNotice = previous?.last_notice ?? 0;
+      this.sql.exec(`
+        INSERT INTO game_projection (game_id, revision, invite_hash, last_notice) VALUES (?, ?, ?, ?)
+        ON CONFLICT(game_id) DO UPDATE SET
+          revision = excluded.revision, invite_hash = excluded.invite_hash, last_notice = excluded.last_notice
+      `, game.id, game.revision, game.inviteHash, Math.max(lastNotice, noticeNumber));
+      this.sql.exec("DELETE FROM game_index WHERE game_id = ?", game.id);
+      for (const member of game.members) {
+        this.sql.exec(`
+          INSERT INTO game_index (user_id, game_id, title, status, current_seat, your_seat, last_activity)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `, member.userId, game.id, game.title, game.status, game.currentSeat, member.seat, game.lastActivity);
+      }
+      return noticeNumber > lastNotice ? game.notice : null;
+    });
+    if (notice) this.ctx.waitUntil(this.deliver({ ...notice, gameId: game.id, title: game.title }));
+  }
+
+  private async requireUser(request: Request): Promise<PublicUser> {
+    const user = await this.authenticate(sessionToken(request));
+    if (!user) throw new ApiError(401, "sign_in_required", "Sign in required");
+    return user;
+  }
+
+  private async register(request: Request): Promise<Response> {
+    const body = await readJson(request);
+    const username = usernameOf(body.username);
+    const displayName = typeof body.displayName === "string" ? body.displayName.trim().replace(/\s+/g, " ") : "";
+    const password = body.password;
+    if (displayName.length < 1 || displayName.length > 40) badRequest("Display name must be 1 to 40 characters");
+    if (typeof password !== "string" || password.length < 12 || password.length > 128) {
+      badRequest("Password must be 12 to 128 characters");
+    }
+    this.consumeRateLimit(`register:${this.clientIp(request)}`, 10, HOUR);
+    const user = { id: randomToken(16), username, displayName };
+    const salt = randomToken(16);
+    const passwordHash = await derivePassword(password, salt);
+    const token = randomToken(32);
+    const hash = await sha256(token);
+    this.ctx.storage.transactionSync(() => {
+      if (this.sql.exec("SELECT 1 FROM users WHERE username = ?", username).toArray().length) {
+        throw new ApiError(409, "username_taken", "That username is already taken");
+      }
+      this.sql.exec("INSERT INTO users VALUES (?, ?, ?, ?, ?)", user.id, username, displayName, salt, passwordHash);
+      this.storeSession(user.id, hash);
+    });
+    return this.sessionResponse(user, token, 201);
+  }
+
+  private async login(request: Request): Promise<Response> {
+    const body = await readJson(request);
+    const username = usernameOf(body.username);
+    const ip = this.clientIp(request);
+    const attemptKey = `login:${username}:${ip}`;
+    this.consumeRateLimit(`login-ip:${ip}`, 60, 15 * MINUTE);
+    this.assertNotLocked(attemptKey);
+    const user = this.sql.exec<UserRow>("SELECT * FROM users WHERE username = ?", username).toArray()[0];
+    const password = typeof body.password === "string" && body.password.length >= 12 && body.password.length <= 128
+      ? body.password : null;
+    let valid = false;
+    if (user && password !== null) valid = await verifyPassword(password, user.password_salt, user.password_hash);
+    else await derivePassword(password ?? "invalid-password", "AAAAAAAAAAAAAAAAAAAAAA");
+    this.assertNotLocked(attemptKey);
+    if (!user || !valid) {
+      this.recordLoginFailure(attemptKey);
+      throw new ApiError(401, "invalid_credentials", "Invalid username or password");
+    }
+    const token = randomToken(32);
+    const hash = await sha256(token);
+    this.ctx.storage.transactionSync(() => {
+      this.assertNotLocked(attemptKey);
+      this.sql.exec("DELETE FROM login_attempts WHERE attempt_key = ?", attemptKey);
+      this.storeSession(user.id, hash);
+    });
+    return this.sessionResponse(publicUser(user), token, 200);
+  }
+
+  private async logout(request: Request): Promise<Response> {
+    const token = sessionToken(request);
+    if (token) this.sql.exec("DELETE FROM sessions WHERE token_hash = ?", await sha256(token));
+    const response = json({ ok: true });
+    response.headers.append("Set-Cookie", sessionCookie("", 0));
+    return response;
+  }
+
+  private storeSession(userId: string, hash: string): void {
+    const now = Date.now();
+    this.sql.exec("DELETE FROM sessions WHERE expires_at <= ?", now);
+    this.sql.exec("INSERT INTO sessions VALUES (?, ?, ?)", hash, userId, now + SESSION_SECONDS * 1000);
+  }
+
+  private sessionResponse(user: PublicUser, token: string, status: number): Response {
+    const response = json({ user }, status);
+    response.headers.append("Set-Cookie", sessionCookie(token, SESSION_SECONDS));
+    return response;
+  }
+
+  private clientIp(request: Request): string {
+    return request.headers.get(this.env.CLIENT_IP_HEADER ?? "CF-Connecting-IP")?.slice(0, 128) || "unknown";
+  }
+
+  private attempt(attemptKey: string): Attempt | undefined {
+    return this.sql.exec<Attempt>("SELECT * FROM login_attempts WHERE attempt_key = ?", attemptKey).toArray()[0];
+  }
+
+  private assertNotLocked(attemptKey: string): void {
+    if ((this.attempt(attemptKey)?.blocked_until ?? 0) > Date.now()) this.rateLimited();
+  }
+
+  private rateLimited(): never {
+    throw new ApiError(429, "rate_limited", "Too many attempts; try again later");
+  }
+
+  private saveAttempt(key: string, attempts: number, started: number, blocked: number): void {
+    this.sql.exec(`
+      INSERT INTO login_attempts VALUES (?, ?, ?, ?) ON CONFLICT(attempt_key) DO UPDATE SET
+      attempts = excluded.attempts, window_started_at = excluded.window_started_at, blocked_until = excluded.blocked_until
+    `, key, attempts, started, blocked);
+  }
+
+  private recordLoginFailure(key: string): void {
+    const now = Date.now();
+    const existing = this.attempt(key);
+    const inWindow = existing && now - existing.window_started_at < 15 * MINUTE;
+    const failures = inWindow ? existing.attempts + 1 : 1;
+    this.saveAttempt(key, failures, inWindow ? existing.window_started_at : now, failures >= 8 ? now + 15 * MINUTE : 0);
+  }
+
+  private consumeRateLimit(key: string, limit: number, windowMs: number): void {
+    const now = Date.now();
+    this.sql.exec("DELETE FROM login_attempts WHERE window_started_at <= ? AND blocked_until <= ?", now - HOUR, now);
+    const existing = this.attempt(key);
+    if (existing && existing.blocked_until > now) this.rateLimited();
+    const inWindow = existing && now - existing.window_started_at < windowMs;
+    const attempts = inWindow ? existing.attempts + 1 : 1;
+    const started = inWindow ? existing.window_started_at : now;
+    const blocked = attempts > limit ? started + windowMs : 0;
+    this.saveAttempt(key, attempts, started, blocked);
+    if (blocked > now) this.rateLimited();
+  }
+
+  private async listGames(request: Request): Promise<Response> {
+    const user = await this.requireUser(request);
+    const games = this.sql.exec(`
+      SELECT game_id AS id, title, status, current_seat AS currentSeat,
+        your_seat AS yourSeat, last_activity AS lastActivity
+      FROM game_index WHERE user_id = ? ORDER BY last_activity DESC, game_id
+    `, user.id).toArray();
+    return json({ games });
+  }
+
+  private async subscribe(request: Request): Promise<Response> {
+    const user = await this.requireUser(request);
+    const subscription = subscriptionFrom(await readJson(request));
+    this.ctx.storage.transactionSync(() => {
+      const existing = this.sql.exec<{ user_id: string }>("SELECT user_id FROM subscriptions WHERE endpoint = ?",
+        subscription.endpoint).toArray()[0];
+      const { count } = this.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM subscriptions WHERE user_id = ?",
+        user.id).one();
+      if (existing?.user_id !== user.id && count >= 10) {
+        throw new ApiError(409, "subscription_limit", "Remove a push subscription before adding another");
+      }
+      this.sql.exec(`
+        INSERT INTO subscriptions VALUES (?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET
+        user_id = excluded.user_id, subscription = excluded.subscription
+      `, subscription.endpoint, user.id, JSON.stringify(subscription));
+    });
+    return json({ ok: true }, 201);
+  }
+
+  private async unsubscribe(request: Request): Promise<Response> {
+    const user = await this.requireUser(request);
+    const endpoint = pushEndpoint((await readJson(request)).endpoint);
+    this.sql.exec("DELETE FROM subscriptions WHERE endpoint = ? AND user_id = ?", endpoint, user.id);
+    return json({ ok: true });
+  }
+
+  private async deliver(message: PushMessage): Promise<void> {
+    const rows = this.sql.exec<{ endpoint: string; subscription: string }>(`
+      SELECT endpoint, subscription FROM subscriptions WHERE user_id = ?
+    `, message.userId).toArray();
+    await Promise.all(rows.map(async (row) => {
+      try {
+        const subscription = JSON.parse(row.subscription) as PushSubscription;
+        if (await this.notifier.send(subscription, message) === "expired") {
+          this.sql.exec("DELETE FROM subscriptions WHERE endpoint = ? AND user_id = ? AND subscription = ?",
+            row.endpoint, message.userId, row.subscription);
+        }
+      } catch {
+        console.warn("Westbound push delivery failed");
+      }
+    }));
+  }
+}

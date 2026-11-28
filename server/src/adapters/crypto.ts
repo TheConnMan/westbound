@@ -1,0 +1,46 @@
+const PASSWORD_ITERATIONS = 100_000;
+const PASSWORD_ROUNDS = 6;
+
+export function randomToken(bytes: number): string {
+  return bytesToBase64Url(crypto.getRandomValues(new Uint8Array(bytes)));
+}
+
+function bytesToBase64Url(value: Uint8Array): string {
+  let binary = "";
+  for (const byte of value) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
+  const padded = value.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(value.length / 4) * 4, "=");
+  return Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
+}
+
+export async function sha256(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return bytesToBase64Url(new Uint8Array(digest));
+}
+
+export async function derivePassword(password: string, salt: string): Promise<string> {
+  let material = new TextEncoder().encode(password);
+  const baseSalt = base64UrlToBytes(salt);
+  for (let round = 0; round < PASSWORD_ROUNDS; round++) {
+    const roundSalt = new Uint8Array(baseSalt.length + 1);
+    roundSalt.set(baseSalt);
+    roundSalt[baseSalt.length] = round;
+    const key = await crypto.subtle.importKey("raw", material, "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits(
+      { name: "PBKDF2", hash: "SHA-256", salt: roundSalt, iterations: PASSWORD_ITERATIONS }, key, 256,
+    );
+    material = new Uint8Array(bits);
+  }
+  return bytesToBase64Url(material);
+}
+
+export async function verifyPassword(password: string, salt: string, expected: string): Promise<boolean> {
+  const actual = await derivePassword(password, salt);
+  if (actual.length !== expected.length) return false;
+  let difference = 0;
+  for (let index = 0; index < actual.length; index++) difference |= actual.charCodeAt(index) ^ expected.charCodeAt(index);
+  return difference === 0;
+}

@@ -1,0 +1,125 @@
+import { directory, type Env } from "./adapters/contracts";
+import { randomToken, sha256 } from "./adapters/crypto";
+import { DirectoryObject, sessionToken } from "./adapters/directory";
+import { fakeGame } from "./adapters/fake-game";
+import { GameObject } from "./adapters/game-object";
+import { ApiError, assertSameOrigin, handle, json, notFound, readBoundedBody } from "./adapters/http";
+import { noopChatResponder } from "./adapters/noop-chat";
+import { VapidNotifier } from "./adapters/vapid";
+import type { Notifier } from "./domain/ports";
+
+function notifierFrom(env: Env): Notifier {
+  const { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey, VAPID_SUBJECT: subject } = env;
+  if (!publicKey || !privateKey || !subject) {
+    return { async send() { return "disabled"; } };
+  }
+  return new VapidNotifier({ publicKey, privateKey, subject });
+}
+
+export class Directory extends DirectoryObject {
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env, notifierFrom(env));
+  }
+}
+
+export class Game extends GameObject {
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env, fakeGame, noopChatResponder);
+  }
+}
+
+const DIRECTORY_ROUTES = new Set([
+  "POST /api/auth/register", "POST /api/auth/login", "POST /api/auth/logout",
+  "GET /api/me", "GET /api/games", "GET /api/push/key", "POST /api/push/subscriptions", "DELETE /api/push/subscriptions",
+]);
+
+const GAME_ROUTES: Record<string, string> = {
+  "GET view": "/view", "GET snapshot": "/snapshot", "GET events": "/events", "GET poll": "/poll",
+  "POST start": "/start", "POST turns": "/turns", "POST reclaim": "/reclaim",
+  "GET messages": "/messages", "POST messages": "/messages",
+  "POST lobby": "/lobby", "DELETE lobby": "/lobby",
+};
+
+async function requireUser(request: Request, env: Env): Promise<string> {
+  const user = await directory(env).authenticate(sessionToken(request));
+  if (!user) throw new ApiError(401, "sign_in_required", "Sign in required");
+  return user.id;
+}
+
+async function forward(request: Request, env: Env, id: string, target: string, userId: string | null, inviteHash: string | null = null) {
+  const url = new URL(request.url);
+  url.pathname = target;
+  const headers = new Headers();
+  for (const header of ["Content-Type", "Upgrade"]) {
+    const value = request.headers.get(header);
+    if (value !== null) headers.set(header, value);
+  }
+  headers.set("X-Westbound-Game", id);
+  if (userId) headers.set("X-Westbound-User", userId);
+  if (inviteHash) headers.set("X-Westbound-Invite-Hash", inviteHash);
+  return env.GAMES.getByName(id).fetch(new Request(url, { method: request.method, headers, body: await readBoundedBody(request) }));
+}
+
+async function issueInvite(request: Request, env: Env, id: string, userId: string, target: "/create" | "/lobby") {
+  const token = randomToken(32);
+  const hash = await sha256(token);
+  const response = await forward(request, env, id, target, userId, hash);
+  if (!response.ok) return response;
+  const body = await response.json<{ game: { lobbyOpen: boolean } }>();
+  const inviteUrl = body.game.lobbyOpen ? new URL(`/join/${token}`, env.PUBLIC_ORIGIN).href : null;
+  return json({ ...body, inviteUrl }, response.status);
+}
+
+async function route(request: Request, env: Env): Promise<Response> {
+  const { pathname } = new URL(request.url);
+  const { method } = request;
+  const key = `${method} ${pathname}`;
+  if (key === "GET /api/health") return json({ ok: true });
+  if ((method !== "GET" && method !== "HEAD") || pathname.startsWith("/ws/")) {
+    assertSameOrigin(request, env.PUBLIC_ORIGIN);
+  }
+
+  if (DIRECTORY_ROUTES.has(key)) {
+    if (!request.body) return directory(env).fetch(request);
+    const headers = new Headers(request.headers);
+    headers.delete("Content-Length");
+    const body = await readBoundedBody(request);
+    return directory(env).fetch(new Request(request.url, { method, headers, body }));
+  }
+  if (key === "POST /api/games") {
+    const userId = await requireUser(request, env);
+    return issueInvite(request, env, crypto.randomUUID(), userId, "/create");
+  }
+
+  const invite = /^\/api\/lobbies\/([A-Za-z0-9_-]{43})(\/claim)?$/.exec(pathname);
+  if (invite && ((!invite[2] && method === "GET") || (invite[2] && method === "POST"))) {
+    const userId = method === "POST" ? await requireUser(request, env) : null;
+    const hash = await sha256(invite[1]);
+    const id = await directory(env).findLobby(hash);
+    if (!id) {
+      if (method === "POST") throw new ApiError(409, "lobby_closed", "This lobby link is no longer available");
+      return notFound();
+    }
+    return forward(request, env, id, method === "POST" ? "/claim" : "/lobby", userId, hash);
+  }
+
+  const gameMatch = /^\/api\/games\/([a-f0-9-]{36})(?:\/([a-z]+))?$/.exec(pathname);
+  const target = gameMatch && GAME_ROUTES[`${method} ${gameMatch[2] ?? "view"}`];
+  if (gameMatch && target) {
+    const userId = await requireUser(request, env);
+    if (method === "POST" && target === "/lobby") return issueInvite(request, env, gameMatch[1], userId, target);
+    return forward(request, env, gameMatch[1], target, userId);
+  }
+
+  const socket = /^\/ws\/games\/([a-f0-9-]{36})$/.exec(pathname);
+  if (socket && method === "GET") {
+    return forward(request, env, socket[1], "/ws", await requireUser(request, env));
+  }
+  return notFound();
+}
+
+export default {
+  fetch(request, env) {
+    return handle(() => route(request, env));
+  },
+} satisfies ExportedHandler<Env>;
