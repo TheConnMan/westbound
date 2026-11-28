@@ -1,7 +1,7 @@
 import { h, clear, seatMark, ago } from './dom.js';
 import { authForm } from './auth.js';
 
-/** @typedef {{ api: import('../ports.js').Api, live: import('../ports.js').Live, user: any, navigate: (p: string, o?: any) => void, setUser: (u: any) => void, invites: { get(id: string): string|null, set(id: string, url: string): void, clear(id: string): void } }} Ctx */
+/** @typedef {{ api: import('../ports.js').Api, live: import('../ports.js').Live, user: any, navigate: (p: string, o?: any) => void, setUser: (u: any) => void, invites: { get(id: string): string|null, set(id: string, url: string): void, clear(id: string): void }, drafts: { get(k: string): string|null, set(k: string, v: string): void, remove(k: string): void } }} Ctx */
 
 /** Common page frame: masthead over a single column. */
 export function page(ctx, ...kids) {

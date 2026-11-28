@@ -1,4 +1,5 @@
 // Tiny DOM helpers. Text is always set as text content; nothing user-supplied reaches innerHTML.
+import { SEAT_STYLES } from '../../board/palette.js';
 
 /** @param {string} tag @param {Record<string, any>} [props] @param {...any} kids */
 export function h(tag, props, ...kids) {
@@ -23,16 +24,20 @@ export function append(el, kids) {
 }
 export function clear(el) { while (el.firstChild) el.firstChild.remove(); return el; }
 
-// Seat marks: colour plus shape, so seats read without colour. Static SVG built from a seat number only.
-const INKS = ['#a63b2b', '#2f4d79', '#4f6b3a', '#8a5a1f', '#6b3f73', '#2f6b6b'];
-const FLAGS = ['M3 2 L17 2 L13 6 L17 10 L3 10 Z', 'M3 2 L17 6 L3 10 Z', 'M3 2 H17 V10 H3 Z', 'M3 2 L17 2 L10 10 Z', 'M3 6 L10 2 L17 6 L10 10 Z', 'M3 2 L17 3 L15 6 L17 9 L3 10 Z'];
+// Seat marks: colour plus shape, so seats read without colour. The board's seat styles (ink and pennant cut), drawn
+// as a static SVG built from a seat number only.
+const PENNANTS = {
+  triangle: 'M3 2 L17 6 L3 10 Z', swallowtail: 'M3 2 L17 2 L13 6 L17 10 L3 10 Z', square: 'M3 2 H16 V10 H3 Z',
+  tongue: 'M3 2 H12 A4 4 0 0 1 12 10 H3 Z', twin: 'M3 1.5 L16 3.8 L3 6 Z M3 7 L16 9.3 L3 11.5 Z', diamond: 'M3 6 L10 2 L17 6 L10 10 Z',
+};
+export const seatInk = (seat) => SEAT_STYLES[((seat % 6) + 6) % 6].ink;
 export function seatMark(seat, size = 20) {
-  const i = ((seat % 6) + 6) % 6;
+  const st = SEAT_STYLES[((seat % 6) + 6) % 6];
   const span = document.createElement('span');
   span.className = 'mark';
   span.style.display = 'inline-flex';
   span.setAttribute('aria-hidden', 'true');
-  span.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 18 18"><rect x="1.6" y="1" width="1.8" height="16" rx=".8" fill="#5b4030"/><path d="${FLAGS[i]}" fill="${INKS[i]}" stroke="rgb(58 36 24 / .8)" stroke-width=".8"/></svg>`;
+  span.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 18 18"><rect x="1.6" y="1" width="1.8" height="16" rx=".8" fill="#5b4030"/><path d="${PENNANTS[st.pennant]}" fill="${st.ink}" stroke="rgb(58 36 24 / .8)" stroke-width=".8"/></svg>`;
   return span;
 }
 

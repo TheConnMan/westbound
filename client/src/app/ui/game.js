@@ -1,26 +1,10 @@
 import { h, clear, seatMark, tearPath, countPoints } from './dom.js';
 import { page } from './screens.js';
 import { createGameFeed } from '../feed.js';
+import { createPlay } from './play.js';
+import * as M from '../play/model.js';
 
-const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 const MAX_CHAT = 500;
-
-/** Season label from the view. Uses state.season / state.year when the rules provide them, else derives them from the round. */
-export function seasonOf(view) {
-  const st = view?.state ?? {};
-  const round = view?.round ?? 1;
-  const season = typeof st.season === 'string' ? st.season : SEASONS[(round - 1) % 4];
-  const year = Number.isFinite(st.year) ? st.year : 1865 + Math.floor((round - 1) / 4);
-  return { season: season.charAt(0).toUpperCase() + season.slice(1), year };
-}
-
-/** Cash for a seat from the view, if the rules expose it. Returns null otherwise. */
-export function cashOf(view, seat) {
-  if (seat == null) return null;
-  const st = view?.state ?? {};
-  const v = st.cash?.[seat] ?? st.players?.[seat]?.cash ?? st.seats?.[seat]?.cash;
-  return Number.isFinite(v) ? v : null;
-}
 
 /** The invite link for display and sharing: the Worker's path on this browser's origin. */
 export function localInvite(inviteUrl, loc = window.location) {
@@ -28,11 +12,11 @@ export function localInvite(inviteUrl, loc = window.location) {
 }
 
 function turnLine(view) {
-  if (view.status === 'completed') return { who: 'Game over', what: 'final scores in' };
+  if (view.status === 'completed') return { who: 'Game over', what: 'final standings are in' };
   if (view.currentSeat == null) return { who: '', what: '' };
-  if (view.currentSeat === view.yourSeat) return { who: 'Your turn', what: 'make your move' };
+  if (view.currentSeat === view.yourSeat) return { who: 'Your turn', what: M.seatName(view, view.yourSeat) };
   const s = view.seats[view.currentSeat];
-  return { who: `Seat ${view.currentSeat + 1}`, what: s?.kind === 'ai' ? 'the AI is building' : 'is building' };
+  return { who: M.seatName(view, view.currentSeat), what: s?.kind === 'ai' ? 'the AI is building' : 'is building' };
 }
 
 /** @param {import('./screens.js').Ctx} ctx @param {string} id */
@@ -68,7 +52,7 @@ export function gameScreen(ctx, id) {
   const maxId = () => feed.state.messages.at(-1)?.id ?? 0;
   feed.subscribe(render);
   feed.start();
-  return { el: root, destroy() { dead = true; feed.stop(); document.body.classList.remove('in-game'); } };
+  return { el: root, destroy() { dead = true; frame?.destroy(); feed.stop(); document.body.classList.remove('in-game'); } };
 }
 
 // ---- lobby -------------------------------------------------------------------------------------------------------
@@ -152,30 +136,31 @@ function lobbyView(ctx, feed) {
   return { el, update };
 }
 
-// ---- game frame --------------------------------------------------------------------------------------------------
+// ---- game frame ----------------------------------------------------------------------------------------------------
 
 function frameView(ctx, feed, chatCtl) {
   const strip = h('div', { class: 'strip' });
   const seasonName = h('span', { class: 'name' }), seasonYear = h('span', { class: 'year' });
   const who = h('span', { class: 'who' }), what = h('span', { class: 'what' }), flag = h('span');
-  const cash = h('span', { class: 'num' }), roundEl = h('span', { class: 'num' }), connEl = h('span', { class: 'conn' });
-  const cashWrap = h('span', {}, h('span', { class: 'lbl', text: 'Cash' }), cash);
+  const connEl = h('span', { class: 'conn' });
+  const cashBtn = h('button', { class: 'cashbtn', type: 'button', 'aria-label': 'Your ledger', onClick: () => play.openSheet('ledger') });
+  const roundEl = h('span', { class: 'round' });
+  const standBtn = h('button', { class: 'btn small', type: 'button', text: 'Standings', onClick: () => play.openSheet('standings') });
+  const chatBtn = h('button', { class: 'btn small', type: 'button', onClick: () => open(true) });
   const top = h('header', { class: 'topline' }, strip,
     h('div', { class: 'row1' }, h('a', { class: 'home', href: '/', 'aria-label': 'Your games', text: '‹' }),
       h('div', { class: 'season' }, seasonName, seasonYear),
       h('div', { class: 'turn' }, flag, h('span', {}, who, what))),
-    h('div', { class: 'row2' }, cashWrap, h('span', {}, h('span', { class: 'lbl', text: 'Round' }), roundEl), h('span', { class: 'right' }, connEl)));
+    h('div', { class: 'row2' }, cashBtn, roundEl, h('span', { class: 'right' }, connEl, standBtn, chatBtn)));
   const applyTear = () => { strip.style.clipPath = tearPath(); };
   applyTear();
 
-  // The board mounts into #board-mount later; for now a printed placeholder plate.
-  const plate = h('div', { class: 'plate' }, h('h2', { text: 'The map is being printed' }), h('p', { text: 'The board will appear on this sheet.' }), h('div', { class: 'lines' }));
-  const boardMount = h('div', { id: 'board-mount', 'data-board-mount': '' }, plate);
-  const chatBtn = h('button', { class: 'btn', type: 'button', onClick: () => open(true) });
-  const dock = h('div', { class: 'dock' }, chatBtn);
+  const boardMount = h('div', { id: 'board-mount', 'data-board-mount': '' });
+  const playLayer = h('div', { class: 'play-layer' });
   const layer = h('div');
-  const el = h('main', { class: 'game' }, boardMount, top, dock, layer);
+  const el = h('main', { class: 'game' }, boardMount, playLayer, top, layer);
   let sheet = null;
+  const play = createPlay({ ctx, feed, mount: boardMount, layer: playLayer });
 
   function open(v) {
     chatCtl.setOpen(v);
@@ -185,29 +170,23 @@ function frameView(ctx, feed, chatCtl) {
 
   function update() {
     const view = feed.state.view;
-    const { season, year } = seasonOf(view);
-    seasonName.textContent = season; seasonYear.textContent = String(year);
+    const st = view.state;
+    const { season, year, round } = M.seasonOf(st);
+    seasonName.textContent = season; seasonYear.textContent = year;
     const t = turnLine(view);
     who.textContent = t.who; what.textContent = t.what;
     clear(flag).append(view.currentSeat != null ? seatMark(view.currentSeat, 22) : '');
-    const c = cashOf(view, view.yourSeat);
-    cash.textContent = c == null ? '—' : `$${c}k`;
-    roundEl.textContent = view.round ?? '—';
+    const you = view.yourSeat;
+    clear(cashBtn).append(seatMark(you, 18), h('span', { class: 'nm', text: M.seatName(view, you) }),
+      h('span', { class: 'num', text: st ? M.formatMoney(st.seats[you].cash) : '' }));
+    roundEl.textContent = round ? `Round ${round}` : '';
     connEl.textContent = feed.state.live ? '' : 'reconnecting';
     const unread = feed.state.messages.filter((m) => m.id > chatCtl.seen() && m.userId !== ctx.user?.id).length;
     clear(chatBtn).append('Chat', unread && !chatCtl.isOpen() ? h('span', { class: 'badge', text: String(unread), 'aria-label': `${unread} unread` }) : '');
-    const lines = plate.querySelector('.lines');
-    clear(lines);
-    view.seats.forEach((s) => lines.append(h('div', {}, h('span', { text: `Seat ${s.seat + 1}${s.seat === view.yourSeat ? ' (you)' : ''}${s.kind === 'ai' ? ', AI' : ''}` }),
-      h('span', { class: 'num', text: scoreText(view, s.seat) }))));
     sheet?.update();
+    play.update();
   }
-  return { el, update };
-}
-
-function scoreText(view, seat) {
-  const sc = view.scores ?? view.state?.totals;
-  return Array.isArray(sc) && sc[seat] != null ? String(sc[seat]) : '';
+  return { el, update, destroy: () => play.destroy() };
 }
 
 // ---- chat sheet --------------------------------------------------------------------------------------------------

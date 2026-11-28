@@ -16,11 +16,18 @@ const invites = {
   clear(id) { try { localStorage.removeItem(`wb.invite.${id}`); } catch { /* private mode */ } },
 };
 
+// The turn draft lives in this browser until the turn changes, so a reload keeps it.
+const drafts = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
+  remove(k) { try { localStorage.removeItem(k); } catch { /* private mode */ } },
+};
+
 const appEl = document.getElementById('app');
 let user = null, current = null, booted = false;
 
 const ctx = {
-  api, live, invites,
+  api, live, invites, drafts,
   get user() { return user; },
   setUser(u) { user = u; },
   navigate: (p, o) => router.navigate(p, o),

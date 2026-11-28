@@ -10,7 +10,8 @@
 //   board.pick(x, y) -> { kind: 'crew'|'node'|'edge', ... } | null    x, y in CSS px from the canvas's top left
 //   board.onTap(fn(hit, x, y))                          taps (not drags) on the board
 //   board.highlight({ nodeIds, edgeIds }) / board.highlight(null)    inked dashed rings and dashes on legal targets
-//   board.flyTo(target, dist) / board.overview()        camera; target is a node ID or { x, z }
+//   board.screenPoint(nodeId | { crew: [owner, crewId] } | { edgeId }) -> { x, y } | null    where it sits on screen
+//   board.flyTo(target, dist, { lift }) / board.overview()   camera; target is a node ID or { x, z }
 //   board.reducedMotion (get, set), board.stats(), board.dispose()
 //
 // The view model is the board's own; it is not the engine's state. The map is the engine's map data (see map.js).
@@ -121,10 +122,13 @@ export async function createBoard(container, opts = {}) {
   });
 
   // ---- camera ----
-  function flyTo(target, dist = null) {
+  /** fly the camera to a node or { x, z }; `lift` (a fraction of the view distance) sets the target higher on screen,
+   *  for when a sheet covers the lower part of the view */
+  function flyTo(target, dist = null, { lift = 0 } = {}) {
     const n = typeof target === 'string' ? MAP.nodes.get(target) : target;
     if (!n) return;
-    stage.flyTo(n.x, n.z, dist ?? stage.cam.dist);
+    const d = dist ?? stage.cam.dist;
+    stage.flyTo(n.x, n.z + d * lift, d);
   }
 
   // ---- picking ----
@@ -155,6 +159,16 @@ export async function createBoard(container, opts = {}) {
     let ed = Math.max(0.9, perPx * 16);
     for (const e of MAP.edges.values()) { const d = distTo(e.line, g.x, g.z); if (d < ed) { ed = d; best = { kind: 'edge', edgeId: e.id, owner: vm.track.get(e.id) ?? null, closed: vm.closed.has(e.id) }; } }
     return best ? { ...best, x: g.x, z: g.z } : null;
+  }
+  /** where a node, a crew or a lane's middle sits on screen, in CSS px from the canvas's top left; null if behind */
+  function screenPoint(target) {
+    let x, z, y = 0;
+    if (typeof target === 'string') { const n = MAP.nodes.get(target); if (!n) return null; x = n.x; z = n.z; }
+    else if (target?.crew) { const c = layer.crews.get(crewKey(target.crew[0], target.crew[1])); if (!c) return null; ({ x, z } = c.hinge.group.position); y = 1.2; }
+    else if (target?.edgeId) { const e = MAP.edges.get(target.edgeId); if (!e) return null; [x, z] = e.mid; }
+    else return null;
+    const [sx, sy, sz] = screenOf(x, y, z);
+    return sz > 1 ? null : { x: sx, y: sy };
   }
   stage.onTap((x, y) => { const hit = pick(x, y); tapFns.forEach((fn) => fn(hit, x, y)); });
   const tapFns = new Set(); if (opts.onTap) tapFns.add(opts.onTap);
@@ -264,7 +278,7 @@ export async function createBoard(container, opts = {}) {
 
   const board = {
     setState, getState, play, skip: () => replayer.skip(), get playing() { return replayer.playing; },
-    sketch, clearSketch, commitSketch, pick, highlight,
+    sketch, clearSketch, commitSketch, pick, highlight, screenPoint,
     onTap(fn) { tapFns.add(fn); return () => tapFns.delete(fn); },
     flyTo, focusSeat, overview: () => stage.flyTo(OVERVIEW.x, OVERVIEW.z, OVERVIEW.dist), lookAt: (x, z, dist) => stage.flyTo(x, z, dist ?? stage.cam.dist, 0),
     get season() { return shown?.season; }, seasons: SEASON_ORDER, prepareSeason,

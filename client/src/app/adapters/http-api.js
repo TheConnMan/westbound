@@ -47,5 +47,8 @@ export function createHttpApi({ fetchImpl, base = '' } = {}) {
       return { view: r.game, turns: r.turns ?? [], hasMoreTurns: !!r.hasMoreTurns, messages: r.messages ?? [], hasMoreMessages: !!r.hasMoreMessages };
     },
     async sendMessage(id, text) { return (await call('POST', `/api/games/${g(id)}/messages`, { text })).message; },
+    snapshot: (id, turn) => call('GET', `/api/games/${g(id)}/snapshot?turn=${turn | 0}`),
+    async submitTurn(id, t) { return (await call('POST', `/api/games/${g(id)}/turns`, t)).game; },
+    async replayAck(id, turn) { return (await call('POST', `/api/games/${g(id)}/replay-ack`, { turn })).game; },
   };
 }

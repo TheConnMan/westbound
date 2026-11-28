@@ -60,3 +60,44 @@ test('ws adapter: maps frames, ignores pong and junk, reconnects after a close, 
   FakeSocket.all[1].onclose?.();
   assert.equal(timeouts.length, 1, 'no reconnect after unsubscribe');
 });
+
+test('http adapter: snapshot, turn submission and replay acknowledgement', async () => {
+  const calls = [];
+  const api = createHttpApi({ fetchImpl: async (url, init) => { calls.push([url, init]); return reply(200, { game: { id: 'g', revision: 3 }, turn: 2, rulesVersion: 'v', state: { round: 0 } }); } });
+  assert.deepEqual(await api.snapshot('g', 2), { game: { id: 'g', revision: 3 }, turn: 2, rulesVersion: 'v', state: { round: 0 } });
+  const turn = { expectedTurn: 4, actions: [{ type: 'issueBond' }], requestId: 'r-1', rulesVersion: 'v' };
+  assert.deepEqual(await api.submitTurn('g', turn), { id: 'g', revision: 3 });
+  assert.deepEqual(await api.replayAck('g', 3), { id: 'g', revision: 3 });
+  assert.equal(calls[0][0], '/api/games/g/snapshot?turn=2');
+  assert.deepEqual([calls[1][0], calls[1][1].method, JSON.parse(calls[1][1].body)], ['/api/games/g/turns', 'POST', turn]);
+  assert.deepEqual([calls[2][0], calls[2][1].method, JSON.parse(calls[2][1].body)], ['/api/games/g/replay-ack', 'POST', { turn: 3 }]);
+});
+
+test('fake backend: names, real engine turns, stale turns, idempotent requests and a monotonic replay cursor', async () => {
+  const { createFakeBackend } = await import('../../src/app/adapters/fake-api.js');
+  const { legalActions, RULES_VERSION } = await import('../../src/app/engine.js');
+  const be = createFakeBackend();
+  const ann = await be.as(null).register({ username: 'ann', displayName: 'Ann', password: 'correct horse battery' });
+  const bob = await be.as(null).register({ username: 'bob', displayName: 'Bob', password: 'correct horse battery' });
+  const A = be.as(ann.id), B = be.as(bob.id);
+  const { game, inviteUrl } = await A.createGame({ title: 'T', seatCount: 2 });
+  await B.claimLobby(inviteUrl.split('/').at(-1));
+  let v = await A.getGame(game.id);
+  assert.deepEqual(v.seats.map((s) => s.displayName), ['Ann', 'Bob']);
+  const [first, second] = v.currentSeat === 0 ? [A, B] : [B, A];
+  v = await first.getGame(game.id);
+  const build = legalActions(v.state, v.currentSeat).find((a) => a.type === 'build');
+  const sent = { expectedTurn: v.expectedTurn, actions: [build], requestId: 'r1', rulesVersion: RULES_VERSION };
+  const after = await first.submitTurn(game.id, sent);
+  assert.equal(after.expectedTurn, 2);
+  assert.deepEqual(await first.submitTurn(game.id, sent), after, 'a repeated request returns the committed view');
+  await assert.rejects(second.submitTurn(game.id, { ...sent, requestId: 'r2' }), { status: 409, code: 'stale_turn' });
+  const polled = await second.poll(game.id, { since: 0, sinceId: 0 });
+  assert.deepEqual(polled.turns.map((t) => [t.turn, t.kind]), [[1, 'human']]);
+  assert.equal((await second.snapshot(game.id, 0)).state.turn, 0);
+  assert.equal((await second.snapshot(game.id, 1)).state.turn, 1);
+  const seat = (await second.getGame(game.id)).yourSeat;
+  assert.equal((await second.replayAck(game.id, 1)).seats[seat].replayCursor, 1);
+  assert.equal((await second.replayAck(game.id, 0)).seats[seat].replayCursor, 1);
+  await assert.rejects(second.replayAck(game.id, 9), { status: 400 });
+});

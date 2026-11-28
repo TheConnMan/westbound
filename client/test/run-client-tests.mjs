@@ -1,4 +1,5 @@
 // npm run test:client <screenshot-dir>: unit tests against the fake adapter, then the browser end-to-end run.
+// npm run test:client -- --no-captures: the same, without screenshots (a fast check for agents and CI).
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -10,8 +11,8 @@ const run = (args) => spawnSync(process.execPath, args, { stdio: 'inherit' }).st
 
 let code = run(['--test', ...units]);
 if (code === 0) {
-  const out = process.argv[2];
-  if (!out) { console.error('Pass a screenshot directory: npm run test:client <outdir>'); code = 2; }
-  else code = run([path.join(here, 'e2e.mjs'), out]);
+  const extra = process.argv.slice(2);
+  if (!extra.length) { console.error('Pass a screenshot directory (npm run test:client <outdir>) or --no-captures'); code = 2; }
+  else code = run([path.join(here, 'e2e.mjs'), ...extra]);
 }
 process.exit(code);

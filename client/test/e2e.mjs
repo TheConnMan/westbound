@@ -1,5 +1,6 @@
-// End-to-end: real server (wrangler dev of server/) + Vite dev server + two browser contexts on the system Chrome.
-// Usage: node test/e2e.mjs <screenshot-dir>
+// End-to-end: real server (wrangler dev of server/) + Vite dev server + browser contexts on the system Chrome.
+// Usage: node test/e2e.mjs <screenshot-dir>      captures every step at 390x844 and 1440x900
+//        node test/e2e.mjs --no-captures         the same run without screenshots, for a fast check
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,9 +12,12 @@ import { chromium } from 'playwright-core';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const clientDir = path.resolve(here, '..');
 const serverDir = path.resolve(clientDir, '../server');
-const outDir = path.resolve(process.argv[2] ?? '');
-if (!process.argv[2]) { console.error('usage: node test/e2e.mjs <screenshot-dir>'); process.exit(2); }
-mkdirSync(outDir, { recursive: true });
+const args = process.argv.slice(2);
+const NO_CAPTURES = args.includes('--no-captures') || process.env.WB_E2E_NO_CAPTURES === '1';
+const outArg = args.find((a) => !a.startsWith('--'));
+if (!outArg && !NO_CAPTURES) { console.error('usage: node test/e2e.mjs <screenshot-dir> | --no-captures'); process.exit(2); }
+const outDir = outArg ? path.resolve(outArg) : null;
+if (outDir) mkdirSync(outDir, { recursive: true });
 
 const SERVER_PORT = process.env.WB_SERVER_PORT ?? '8791';
 const CLIENT_PORT = process.env.WB_CLIENT_PORT ?? '5191';
@@ -50,14 +54,24 @@ process.on('exit', cleanup);
 process.on('SIGINT', () => process.exit(130));
 
 const SIZES = [['390x844', { width: 390, height: 844 }], ['1440x900', { width: 1440, height: 900 }]];
+const hasBoard = (page) => page.evaluate(() => !!window.__westboundBoard).catch(() => false);
+/** both viewport sizes of the same moment (the page is resized between them) */
 async function shoot(page, name) {
+  if (NO_CAPTURES) return;
   const keep = page.viewportSize();
+  const board = await hasBoard(page);
   for (const [label, size] of SIZES) {
     await page.setViewportSize(size);
-    await page.waitForTimeout(750);   // let entrance animations settle
+    await page.waitForTimeout(board ? 2500 : 750);   // let entrance animations settle and the board redraw at the new size
     await page.screenshot({ path: path.join(outDir, `${name}-${label}.png`) });
   }
   await page.setViewportSize(keep);
+}
+/** one capture at the page's own size */
+async function shootOne(page, name) {
+  if (NO_CAPTURES) return;
+  const { width, height } = page.viewportSize();
+  await page.screenshot({ path: path.join(outDir, `${name}-${width}x${height}.png`) });
 }
 
 const errors = [];
@@ -77,6 +91,43 @@ async function register(page, username, displayName) {
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Create account' }).click();
   await page.getByRole('heading', { name: 'Your games' }).waitFor();
+}
+
+// Money on screen is always a round multiple of $10,000 (or $0).
+const ROUND_MONEY = /^[+-]?\$(0|(\d{1,3},)*\d{0,2}0,000)$/;
+const moneyIn = (text) => text.match(/[+-]?\$[\d,]+/g) ?? [];
+
+/** wait until the play layer is planning this seat's turn and the board has settled */
+async function waitPlanning(page) {
+  await page.waitForFunction(() => window.__westboundPlay?.mode === 'plan', null, { timeout: 120000 });
+  await page.getByRole('button', { name: /Lay Track/ }).waitFor();
+  await page.waitForTimeout(1800);   // the camera flies to your crews
+}
+/** tap the board where a node, crew or segment sits */
+async function tapBoard(page, target) {
+  const p = await page.evaluate((t) => window.__westboundBoard.screenPoint(t), target);
+  assert.ok(p, `on screen: ${JSON.stringify(target)}`);
+  const box = await page.locator('.board-canvas canvas').boundingBox();
+  await page.mouse.click(box.x + p.x, box.y + p.y);
+}
+/** tap a segment this crew may build, choosing one in open view (not under the top line or the cards) */
+async function tapBuild(page, crewId) {
+  const pick = await page.evaluate((c) => {
+    const o = window.__westboundPlay.options(), canvas = document.querySelector('.board-canvas canvas').getBoundingClientRect();
+    for (const edgeId of o.crews[c].builds) {
+      const p = window.__westboundBoard.screenPoint({ edgeId });
+      if (!p) continue;
+      const x = canvas.left + p.x, y = canvas.top + p.y;
+      if (y < 150 || y > innerHeight - 280 || x < 20 || x > innerWidth - 20) continue;
+      if (document.elementFromPoint(x, y)?.tagName !== 'CANVAS') continue;
+      return { edgeId, x, y };
+    }
+    return null;
+  }, crewId);
+  assert.ok(pick, 'a buildable segment in open view');
+  await page.mouse.click(pick.x, pick.y);
+  await page.waitForFunction((id) => window.__westboundPlay.pending?.edgeId?.split('#')[0] === id.split('#')[0], pick.edgeId);
+  return pick.edgeId;
 }
 
 let browser;
@@ -188,11 +239,128 @@ try {
   await A.page.locator('#board-mount').waitFor();
   console.log('host start with AI fill works');
 
+
+  // ---- Turns ---------------------------------------------------------------------------------------------------------
+  // A plays turn 1 of Pacific Extension: tap a crew, tap a segment, see the pencil sketch and its cost on an action
+  // card, confirm (it inks in), ship a contract from the tray, and end the turn.
+  await A.page.goto('/');
+  await A.page.getByRole('link', { name: /Pacific Extension/ }).click();
+  const gamePath = new URL(A.page.url()).pathname;
+  await waitPlanning(A.page);
+  assert.match(await A.page.locator('.cashbtn .num').textContent(), ROUND_MONEY, 'cash in the top line is round money');
+  await tapBoard(A.page, { crew: [0, 0] });
+  await A.page.waitForFunction(() => window.__westboundPlay.options()?.selected === 0);
+  await A.page.locator('.hint-chip').waitFor();
+  await shoot(A.page, '12-planning-crew');
+  await tapBuild(A.page, 0);
+  const card = A.page.getByRole('dialog', { name: 'Action' });
+  await card.waitFor();
+  assert.match(await card.textContent(), /Lay track/);
+  for (const m of moneyIn(await card.textContent())) assert.match(m, ROUND_MONEY, `money on the action card: ${m}`);
+  await shoot(A.page, '13-planning-sketch');
+  await card.getByRole('button', { name: 'Confirm' }).click();
+  await A.page.locator('.draftbar', { hasText: '1 action left' }).waitFor();
+  await A.page.getByRole('button', { name: /Ship Freight/ }).click();
+  const tray = A.page.getByRole('dialog', { name: 'Contracts this season' });
+  await tray.waitFor();
+  await tray.locator('.c-ready .c-main').first().click();
+  await A.page.waitForTimeout(1500);   // the camera flies to the route
+  for (const m of moneyIn(await tray.textContent())) assert.match(m, ROUND_MONEY, `money in the tray: ${m}`);
+  await shoot(A.page, '14-contracts-tray');
+  await tray.locator('.c-ready').first().getByRole('button', { name: 'Ship', exact: true }).click();
+  await card.waitFor();
+  assert.match(await card.textContent(), /Ship freight[\s\S]*Payout/);
+  await shoot(A.page, '15-action-card');
+  await card.getByRole('button', { name: 'Confirm' }).click();
+  await A.page.locator('.draftbar', { hasText: 'No actions left' }).waitFor();
+  assert.equal(await A.page.evaluate(() => window.__westboundPlay.draft.length), 2);
+  await A.page.getByRole('button', { name: 'End turn' }).click();
+  await A.page.locator('.wait', { hasText: 'Bob' }).waitFor({ timeout: 60000 });
+  console.log('A drafted a build and a shipment and ended the turn');
+
+  // B opens the game and watches A's turn replay (phone, and a desktop browser signed in as B), then reads the
+  // "since your last turn" sheet.
+  const Bd = await browser.newContext({ viewport: SIZES[1][1], deviceScaleFactor: 1, baseURL: BASE, storageState: await B.ctx.storageState() });
+  const BdPage = await Bd.newPage();
+  BdPage.on('pageerror', (e) => errors.push(`Bd: ${e.message}`));
+  pages.Bd = BdPage;
+  await BdPage.goto(gamePath);
+  await B.page.goto('/');
+  await B.page.getByRole('link', { name: /Pacific Extension/ }).click();
+  for (const pg of [B.page, BdPage]) await pg.locator('.banner', { hasText: 'Replaying' }).waitFor({ timeout: 90000 });
+  await Promise.all([B.page.waitForTimeout(2500), BdPage.waitForTimeout(2500)]);
+  await shootOne(B.page, '16-replay');
+  await shootOne(BdPage, '16-replay');
+  assert.ok(await B.page.getByRole('button', { name: 'Skip the replay' }).isVisible(), 'skip is always offered');
+  for (const pg of [B.page, BdPage]) {
+    await pg.locator('.banner').waitFor({ state: 'hidden', timeout: 120000 });
+    await pg.locator('.since .since-list', { hasText: 'Ann laid track' }).waitFor();
+    await pg.locator('.since .since-list', { hasText: 'Ann shipped' }).waitFor();
+  }
+  await waitPlanning(B.page);
+  await shootOne(B.page, '17-turn-summary');
+  await waitPlanning(BdPage);
+  await shootOne(BdPage, '17-turn-summary');
+  await Bd.close();
+  delete pages.Bd;
+  console.log('B saw the replay and the turn summary');
+
+  // B drafts a build and reloads: the draft is kept, and the replay is not shown again (it was acknowledged).
+  await B.page.getByRole('button', { name: 'Got it' }).click();
+  await tapBoard(B.page, { crew: [1, 0] });
+  await B.page.waitForFunction(() => window.__westboundPlay.options()?.selected === 0);
+  await tapBuild(B.page, 0);
+  await B.page.getByRole('dialog', { name: 'Action' }).getByRole('button', { name: 'Confirm' }).click();
+  await B.page.locator('.draftbar', { hasText: '1 action left' }).waitFor();
+  const drafted = await B.page.evaluate(() => window.__westboundPlay.draft);
+  // This tab stops hearing live updates from here on, so it learns the game moved only when it tries to send.
+  await B.page.routeWebSocket(/\/ws\/games\//, () => { /* mocked: open, but silent */ });
+  await B.page.reload();
+  await waitPlanning(B.page);
+  assert.deepEqual(await B.page.evaluate(() => window.__westboundPlay.draft), drafted, 'the draft survives a reload');
+  await B.page.locator('.draftbar', { hasText: '1 action left' }).waitFor();
+  assert.equal(await B.page.locator('.banner').isVisible(), false, 'no replay after it was acknowledged');
+  console.log('a reload kept the draft');
+
+  // B's second tab loads the same draft and sends it; the AI plays turn 3 and turn 4 is B's again.
+  const B2 = await B.ctx.newPage();
+  B2.on('pageerror', (e) => errors.push(`B2: ${e.message}`));
+  pages.B2 = B2;
+  await B2.goto(gamePath);
+  await waitPlanning(B2);
+  assert.deepEqual(await B2.evaluate(() => window.__westboundPlay.draft), drafted, 'the second tab picks up the draft');
+  await B2.getByRole('button', { name: 'End turn' }).click();
+  await B2.waitForFunction(() => window.__westboundPlay.mode === 'plan' && window.__westboundPlay.draft.length === 0, null, { timeout: 120000 });
+  await B2.close();
+  delete pages.B2;
+
+  // The first tab still holds the old draft. Sending it is refused (the game moved); it refreshes, replays what
+  // happened, and drops the draft because its segment is now taken.
+  await B.page.getByRole('button', { name: 'End turn' }).click();
+  await B.page.getByRole('alert').filter({ hasText: 'The game moved on' }).waitFor({ timeout: 120000 });
+  assert.match(await B.page.getByRole('alert').filter({ hasText: 'The game moved on' }).textContent(), /no longer fits and was cleared/);
+  await waitPlanning(B.page);
+  assert.equal(await B.page.evaluate(() => window.__westboundPlay.draft.length), 0);
+  console.log('a stale draft was refused, replayed and cleared');
+
+  // Standings: every seat by name, every amount round money.
+  await B.page.getByRole('button', { name: 'Standings' }).click();
+  const standings = B.page.getByRole('dialog', { name: 'Standings' });
+  await standings.waitFor();
+  const st = await standings.textContent();
+  for (const who of ['Ann', 'Bob (you)', 'AI seat 3']) assert.ok(st.includes(who), `standings list ${who}`);
+  const amounts = moneyIn(st);
+  assert.ok(amounts.length >= 12, 'totals and components');
+  for (const m of amounts) assert.match(m, ROUND_MONEY, `standings money: ${m}`);
+  await shoot(B.page, '18-standings');
+  await standings.getByRole('button', { name: 'Close' }).click();
+  console.log('standings read');
+
   assert.deepEqual(errors, [], `browser errors:\n${errors.join('\n')}`);
-  console.log('e2e passed; screenshots in', outDir);
+  console.log(NO_CAPTURES ? 'e2e passed (no captures)' : `e2e passed; screenshots in ${outDir}`);
 } catch (e) {
   console.error(e);
-  for (const [k, pg] of Object.entries(pages)) { try { await pg.screenshot({ path: path.join(outDir, `FAIL-${k}.png`) }); console.error(`${k} url ${pg.url()}`); } catch { /* page gone */ } }
+  for (const [k, pg] of Object.entries(pages)) { try { if (outDir) await pg.screenshot({ path: path.join(outDir, `FAIL-${k}.png`) }); console.error(`${k} url ${pg.url()}`); } catch { /* page gone */ } }
   if (errors.length) console.error('browser errors:', errors);
   for (const p of procs) console.error('--- process log tail ---\n', p.getLog().slice(-1500));
   process.exitCode = 1;

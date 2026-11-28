@@ -118,3 +118,43 @@ emblem, tie pattern), see `palette.js`.
 5. `stage.js` is the renderer, light, lens, camera controller, clock and sound. `state.js` keeps the pieces that
    follow the view model; `overlay.js` prints track, closures, highlights and sketches as ribbons; `replay.js` turns
    events into beats; `board.js` is the public module; `demo.js` drives `board.html`.
+
+# Westbound client: the game
+
+`index.html` is the game client (`src/app/`): sign in, the inbox of your games, lobbies, and the game screen with the
+board. `main.js` is its composition root; the Api and Live ports are in `ports.js`, their adapters in `adapters/`.
+
+## The game screen
+
+1. Opening a game replays every turn since your last look: from the later of your last submitted turn and your
+   acknowledged replay cursor, starting from the server's snapshot at that turn. The camera flies to each action; Skip
+   is always on screen, and List opens the plain list of the turns' events. The replay is acknowledged
+   (`POST /api/games/:id/replay-ack`) when it completes or is skipped, and "Since your last turn" then sums up who
+   built, shipped and earned what.
+2. On your turn the client runs the engine itself on the server's snapshot: `previewTurn` gives the legal next
+   actions and each action's events and cost. Tap a crew to see its moves (ringed places) and builds (dashed
+   segments); tap one for a pencil sketch with its cost and an action card; Confirm inks it in. The cards start the
+   same flows (Lay Track, Move Crew, Develop, Ship Freight with the contracts tray and its route previews); bonds are
+   in the ledger behind your cash in the top line. Two actions make a turn; End Turn (or Pass) sends it with
+   `expectedTurn`, `requestId` and `rulesVersion`.
+3. The draft is kept in local storage until the turn changes, so a reload keeps it. If the game moved under a draft
+   (another tab, a deadline), the client refreshes, replays what happened, and keeps the draft only if it is still
+   your turn and the engine still accepts it.
+4. While others play, their turns replay live as the WebSocket reports them. Standings (from `score`) are a button
+   in the top line; the final standings open when the game ends. Every amount on screen goes through the engine's
+   `formatMoney`.
+
+`src/app/play/model.js` is the pure part (engine state to board view model, replay window, event sentences, drafts,
+standings) with unit tests in `test/unit/model.test.js`; `src/app/ui/play.js` drives the board and the paper overlay.
+
+## Tests
+
+```sh
+npm run test:client <outDir>            # unit tests, then the browser end to end run with captures
+npm run test:client -- --no-captures    # the same without screenshots, for a fast check
+```
+
+The end to end run starts `wrangler dev` of `server/` and the Vite dev server, then drives accounts through sign in,
+invite, chat, a turn with a build and a shipment, the other account's replay and turn summary, a reload that keeps a
+draft, a stale draft refused after another tab sent the turn, and the standings. It captures each step at 390x844
+and 1440x900. Set `WB_CHROME` to pick the Chrome binary.

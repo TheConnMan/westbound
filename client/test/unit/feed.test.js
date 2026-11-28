@@ -4,7 +4,7 @@ import { createFakeBackend } from '../../src/app/adapters/fake-api.js';
 import { createGameFeed } from '../../src/app/feed.js';
 import { matchRoute } from '../../src/app/router.js';
 import { groupGames } from '../../src/app/ui/screens.js';
-import { seasonOf, cashOf, localInvite } from '../../src/app/ui/game.js';
+import { localInvite } from '../../src/app/ui/game.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const fakeTimers = () => {
@@ -108,10 +108,6 @@ test('inbox: your turn first, then waiting, then finished', () => {
   assert.deepEqual(g.done.map((x) => x.id), ['a']);
 });
 
-test('game helpers: season, cash and invite rebasing', () => {
-  assert.deepEqual(seasonOf({ round: 6, state: {} }), { season: 'Summer', year: 1866 });
-  assert.deepEqual(seasonOf({ round: 1, state: { season: 'winter', year: 1870 } }), { season: 'Winter', year: 1870 });
-  assert.equal(cashOf({ state: { cash: [10, 20] } }, 1), 20);
-  assert.equal(cashOf({ state: { totals: [1] } }, 0), null);
+test('game helpers: invite rebasing', () => {
   assert.equal(localInvite('http://localhost:8787/join/abc', { origin: 'http://localhost:5173' }), 'http://localhost:5173/join/abc');
 });

@@ -3,7 +3,7 @@
 /**
  * @typedef {{ id: string, username: string, displayName: string }} User
  * @typedef {{ id: string, title: string, status: 'waiting'|'active'|'completed', currentSeat: number|null, yourSeat: number|null, lastActivity: number }} GameIndexRow
- * @typedef {{ seat: number, kind: 'human'|'ai', userId: string|null, aiLevel: string|null, status: string, missedTurns: number, reclaimPending: boolean, displayName?: string }} Seat
+ * @typedef {{ seat: number, kind: 'human'|'ai', userId: string|null, displayName: string|null, aiLevel: string|null, status: string, missedTurns: number, reclaimPending: boolean, replayCursor: number }} Seat
  * @typedef {{ id: string, title: string, hostId: string, status: 'waiting'|'active'|'completed', rulesVersion: string, state: any, scores: any, seats: Seat[],
  *   yourSeat: number|null, currentSeat: number|null, expectedTurn: number|null, round: number|null, deadline: number|null, revision: number,
  *   lastActivity: number, lobbyOpen: boolean, legalActions?: any }} GameView
@@ -28,6 +28,9 @@
  * @property {(id: string) => Promise<GameView>} getGame
  * @property {(id: string, c: {since: number, sinceId: number}) => Promise<PollResult>} poll
  * @property {(id: string, text: string) => Promise<ChatMessage>} sendMessage
+ * @property {(id: string, turn: number) => Promise<{turn: number, rulesVersion: string, state: any}>} snapshot   the state after `turn` (0 is the opening)
+ * @property {(id: string, t: {expectedTurn: number, actions: any[], requestId: string, rulesVersion: string}) => Promise<GameView>} submitTurn
+ * @property {(id: string, turn: number) => Promise<GameView>} replayAck   move your seat's replay cursor forward to `turn`
  *
  * The Live port: push notifications of change. It never carries writes.
  * @typedef {{ onStatus?: (s: 'open'|'closed') => void, onReady?: (f: any) => void, onUpdated?: (f: {revision: number, latestTurn: number}) => void, onChat?: (m: ChatMessage, revision: number) => void }} LiveHandlers
