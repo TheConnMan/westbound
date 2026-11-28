@@ -8,8 +8,12 @@
     "test:map": "node --test packages/engine/test/map.test.ts",
     "test:engine": "node --test packages/engine/test/engine.test.ts",
     "test:bots": "node --test packages/engine/test/bots.test.ts",
+    "test:lobby": "npm --prefix server run test:lobby",
+    "test:sync": "npm --prefix server run test:sync",
+    "test:chat": "npm --prefix server run test:chat",
+    "test:delivery": "npm --prefix server run test:delivery",
     "simulate": "node packages/engine/scripts/simulate.ts",
-    "test": "node --test packages/engine/test/contracts.test.ts packages/engine/test/map.test.ts packages/engine/test/engine.test.ts packages/engine/test/bots.test.ts",
+    "test": "node --test packages/engine/test/contracts.test.ts packages/engine/test/map.test.ts packages/engine/test/engine.test.ts packages/engine/test/bots.test.ts && npm --prefix server test",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {

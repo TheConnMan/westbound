@@ -7,6 +7,10 @@
   "scripts": {
     "dev": "wrangler dev",
     "test": "vitest run",
+    "test:lobby": "vitest run test/lobby.test.ts",
+    "test:sync": "vitest run test/sync.test.ts test/fake-game.test.ts",
+    "test:chat": "vitest run test/chat.test.ts",
+    "test:delivery": "vitest run test/delivery.test.ts test/vapid.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

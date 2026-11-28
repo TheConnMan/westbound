@@ -1,11 +1,11 @@
 import { directory, type Env } from "./adapters/contracts";
 import { randomToken, sha256 } from "./adapters/crypto";
 import { DirectoryObject, sessionToken } from "./adapters/directory";
-import { fakeGame } from "./adapters/fake-game";
 import { GameObject } from "./adapters/game-object";
 import { ApiError, assertSameOrigin, handle, json, notFound, readBoundedBody } from "./adapters/http";
 import { noopChatResponder } from "./adapters/noop-chat";
 import { VapidNotifier } from "./adapters/vapid";
+import { westboundRules } from "./adapters/westbound-rules";
 import type { Notifier } from "./domain/ports";
 
 function notifierFrom(env: Env): Notifier {
@@ -24,7 +24,7 @@ export class Directory extends DirectoryObject {
 
 export class Game extends GameObject {
   constructor(ctx: DurableObjectState, env: Env) {
-    super(ctx, env, fakeGame, noopChatResponder);
+    super(ctx, env, westboundRules, noopChatResponder);
   }
 }
 

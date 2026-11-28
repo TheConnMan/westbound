@@ -8,7 +8,7 @@ Use Node 22.12 or later in the Node 22 series. From `server/` run `npm ci`, `npm
 
 Set `PUBLIC_ORIGIN` to the browser origin. The Worker checks it on writes and WebSocket upgrades and uses it to generate invite links. `CLIENT_IP_HEADER` defaults to `CF-Connecting-IP`. Behind a CDN, choose a header set to one client IP by the trusted edge. The edge must overwrite incoming values and direct traffic must go through the trusted ingress.
 
-Set the Worker secrets `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` to enable push. Use base64url VAPID keys and a `mailto:` or HTTPS subject. Browser clients get the public key from `/api/push/key`. The `GameRules` and `Notifier` ports live in `src/domain/ports.ts`. The Worker composition root in `src/index.ts` wires the race-to-10 game, VAPID notifier, and no-op `ChatResponder`.
+Set the Worker secrets `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` to enable push. Use base64url VAPID keys and a `mailto:` or HTTPS subject. Browser clients get the public key from `/api/push/key`. The `GameRules` and `Notifier` ports live in `src/domain/ports.ts`. The Worker composition root in `src/index.ts` wires the Westbound rules engine (`westboundRules`), VAPID notifier, and no-op `ChatResponder`.
 
 ## API
 
