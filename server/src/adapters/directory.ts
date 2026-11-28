@@ -79,6 +79,8 @@ function subscriptionFrom(body: Record<string, unknown>): PushSubscription {
   return { endpoint, expirationTime, keys: { p256dh: keys.p256dh, auth: keys.auth } };
 }
 
+const UNSAFE_NAME_CHARS = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+
 export class DirectoryObject extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env, private readonly notifier: Notifier) {
     super(ctx, env);
@@ -217,7 +219,10 @@ export class DirectoryObject extends DurableObject<Env> {
   private async register(request: Request): Promise<Response> {
     const body = await readJson(request);
     const username = usernameOf(body.username);
-    const displayName = typeof body.displayName === "string" ? body.displayName.trim().replace(/\s+/g, " ") : "";
+    // Control and bidirectional or invisible format characters would garble every other player's screen.
+    const displayName = typeof body.displayName === "string"
+      ? body.displayName.replace(UNSAFE_NAME_CHARS, "").trim().replace(/\s+/g, " ")
+      : "";
     const password = body.password;
     if (displayName.length < 1 || displayName.length > 40) badRequest("Display name must be 1 to 40 characters");
     if (typeof password !== "string" || password.length < 12 || password.length > 128) {

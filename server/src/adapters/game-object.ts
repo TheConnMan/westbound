@@ -73,7 +73,8 @@ function displayNameFrom(request: Request): string | null {
   if (raw === null) return null;
   let name: string;
   try {
-    name = decodeURIComponent(raw).trim();
+    // Names registered before the Directory stripped these characters must not reach other players either.
+    name = decodeURIComponent(raw).replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "").trim();
   } catch {
     return null;
   }

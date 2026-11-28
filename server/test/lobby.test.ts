@@ -268,6 +268,18 @@ describe("Directory and lobby", () => {
     expect(seen.seats.map((s) => s.displayName)).toEqual(["lobby_named", "lobby_guest", null]);
   });
 
+  test("strips control and bidirectional characters from display names", async () => {
+    const response = await request("/api/auth/register", undefined, "POST",
+      { username: "lobby_bidi", displayName: "A\u0000B\u001b[31mC\u202eD\u200b", password: "a-long-enough-password" },
+      { "X-Test-Client-IP": "192.0.2.41" });
+    const { user } = await result<{ user: { displayName: string } }>(response, 201);
+    expect(user.displayName).toBe("AB[31mCD");
+    const blank = await request("/api/auth/register", undefined, "POST",
+      { username: "lobby_blank", displayName: "\u0000\u202e", password: "a-long-enough-password" },
+      { "X-Test-Client-IP": "192.0.2.41" });
+    expect(blank.status).toBe(400);
+  });
+
   test("caps hosted waiting/active games at 10 and rate-limits game creation to 20 per hour", async () => {
     const capUser = await register("lobby_cap_owner", "192.0.2.25");
     const activeGame = await create(capUser, 2, [{ seat: 1, level: "easy" }], "Active 0");
