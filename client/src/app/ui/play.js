@@ -207,6 +207,7 @@ export function createPlay({ ctx, feed, mount, layer, loadBoard, onChange = () =
     if (crewId == null) { board.highlight(null); hintText(''); return; }
     const c = current().crews[crewId];
     board.highlight({ nodeIds: c.moves.map((m) => m.toNodeId), edgeIds: c.builds.map((b) => b.edgeId) });
+    board.flyTo(c.nodeId, null, { lift: isPhone() ? 0.12 : 0 });   // keep its targets clear of the cards below
     const parts = [];
     if (c.builds.length) parts.push('tap a dashed segment to lay track');
     if (c.moves.length) parts.push('a ringed place to move there');
@@ -332,7 +333,7 @@ export function createPlay({ ctx, feed, mount, layer, loadBoard, onChange = () =
     const able = crews.filter((c) => (kind === 'build' ? c.builds.length : c.moves.length));
     if (!able.length) { notice(kind === 'build' ? 'No crew can lay track from where it stands. Move a crew first.' : 'No crew can move this turn.'); return; }
     const spots = new Set(able.map((c) => c.nodeId));
-    if (able.length === 1 || spots.size === 1) { select(able[0].crewId); board.flyTo(able[0].nodeId); return; }
+    if (able.length === 1 || spots.size === 1) { select(able[0].crewId); return; }
     selected = null;
     board.highlight({ nodeIds: [...spots], edgeIds: [] });
     hintText(kind === 'build' ? 'Tap the crew that should lay track.' : 'Tap the crew that should move.');

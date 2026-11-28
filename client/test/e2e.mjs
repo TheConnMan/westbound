@@ -29,7 +29,7 @@ const run = Math.random().toString(36).slice(2, 7);
 const procs = [];
 const state = mkdtempSync(path.join(tmpdir(), 'wb-e2e-'));
 function start(cmd, args, cwd, env = {}) {
-  const p = spawn(cmd, args, { cwd, env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = spawn(cmd, args, { cwd, detached: true, env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
   p.stdout.on('data', (d) => { log += d; });
   p.stderr.on('data', (d) => { log += d; });
@@ -103,6 +103,17 @@ async function waitPlanning(page) {
   await page.getByRole('button', { name: /Lay Track/ }).waitFor();
   await page.waitForTimeout(1800);   // the camera flies to your crews
 }
+/** wait for a condition, skipping any replay on the way (only the replay under test plays out in full) */
+async function skipping(page, until, what, ms = 180000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await until()) return;
+    const skip = page.getByRole('button', { name: 'Skip the replay' });
+    if (await skip.isVisible().catch(() => false)) await skip.click().catch(() => { /* the replay just ended */ });
+    await page.waitForTimeout(400);
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
 /** tap the board where a node, crew or segment sits */
 async function tapBoard(page, target) {
   const p = await page.evaluate((t) => window.__westboundBoard.screenPoint(t), target);
@@ -112,6 +123,7 @@ async function tapBoard(page, target) {
 }
 /** tap a segment this crew may build, choosing one in open view (not under the top line or the cards) */
 async function tapBuild(page, crewId) {
+  await page.waitForTimeout(1500);   // selecting the crew flies the camera to it
   const pick = await page.evaluate((c) => {
     const o = window.__westboundPlay.options(), canvas = document.querySelector('.board-canvas canvas').getBoundingClientRect();
     for (const edgeId of o.crews[c].builds) {
@@ -292,8 +304,11 @@ try {
   await shootOne(B.page, '16-replay');
   await shootOne(BdPage, '16-replay');
   assert.ok(await B.page.getByRole('button', { name: 'Skip the replay' }).isVisible(), 'skip is always offered');
-  for (const pg of [B.page, BdPage]) {
-    await pg.locator('.banner').waitFor({ state: 'hidden', timeout: 120000 });
+  // The desktop watcher skips (skip settles the board at once); the phone watcher plays the replay out. Headless Chrome
+  // renders through software GL, where the board clock (capped at 50 ms a frame) runs well behind real time.
+  await BdPage.getByRole('button', { name: 'Skip the replay' }).click();
+  for (const pg of [BdPage, B.page]) {
+    await pg.locator('.banner').waitFor({ state: 'hidden', timeout: 300000 });
     await pg.locator('.since .since-list', { hasText: 'Ann laid track' }).waitFor();
     await pg.locator('.since .since-list', { hasText: 'Ann shipped' }).waitFor();
   }
@@ -330,14 +345,14 @@ try {
   await waitPlanning(B2);
   assert.deepEqual(await B2.evaluate(() => window.__westboundPlay.draft), drafted, 'the second tab picks up the draft');
   await B2.getByRole('button', { name: 'End turn' }).click();
-  await B2.waitForFunction(() => window.__westboundPlay.mode === 'plan' && window.__westboundPlay.draft.length === 0, null, { timeout: 120000 });
+  await skipping(B2, () => B2.evaluate(() => window.__westboundPlay.mode === 'plan' && window.__westboundPlay.draft.length === 0), 'the second tab to plan turn 4');
   await B2.close();
   delete pages.B2;
 
   // The first tab still holds the old draft. Sending it is refused (the game moved); it refreshes, replays what
   // happened, and drops the draft because its segment is now taken.
   await B.page.getByRole('button', { name: 'End turn' }).click();
-  await B.page.getByRole('alert').filter({ hasText: 'The game moved on' }).waitFor({ timeout: 120000 });
+  await skipping(B.page, () => B.page.getByRole('alert').filter({ hasText: 'The game moved on' }).isVisible(), 'the moved-on notice');
   assert.match(await B.page.getByRole('alert').filter({ hasText: 'The game moved on' }).textContent(), /no longer fits and was cleared/);
   await waitPlanning(B.page);
   assert.equal(await B.page.evaluate(() => window.__westboundPlay.draft.length), 0);
@@ -347,7 +362,7 @@ try {
   await B.page.getByRole('button', { name: 'Standings' }).click();
   const standings = B.page.getByRole('dialog', { name: 'Standings' });
   await standings.waitFor();
-  const st = await standings.textContent();
+  const st = await standings.innerText();   // innerText keeps the row breaks between amounts
   for (const who of ['Ann', 'Bob (you)', 'AI seat 3']) assert.ok(st.includes(who), `standings list ${who}`);
   const amounts = moneyIn(st);
   assert.ok(amounts.length >= 12, 'totals and components');
