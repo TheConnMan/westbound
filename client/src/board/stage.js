@@ -175,7 +175,7 @@ export function createStage(container, { phone = false, season = 'autumn', reduc
   const groundUnder = (cx, cy) => { const [sx, sy] = toNdc(cx, cy); return groundAt(sx, sy); };
   el.addEventListener('pointerdown', (e) => {
     sound.unlock();
-    el.setPointerCapture?.(e.pointerId);
+    try { el.setPointerCapture?.(e.pointerId); } catch { /* a synthetic or already released pointer: panning still works without capture */ }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() });
     flight = null; fling = null;
     gesture = pointers.size === 1 ? { kind: 'pan', anchor: groundUnder(e.clientX, e.clientY), moved: 0, samples: [] } : startPinch();

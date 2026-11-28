@@ -115,7 +115,7 @@ if (!ONLY || ONLY.has('metrics')) {
     const liveFrames = st.stats.frames - f0, wall = performance.now() - t0;
     B.skip(); await p2;
     const n1 = st.stats.frames; await new Promise((r) => setTimeout(r, 2500)); const idleFrames = st.stats.frames - n1;
-    const ms = st.stats.frameMs.slice(1, liveFrames).sort((a, b) => a - b);
+    const ms = st.stats.frameMs.slice(1, liveFrames).filter((v) => v > 0 && v < wall).sort((a, b) => a - b);
     return { settled, replay: { maxCalls: max, maxAt, perBeat: per, framesSampled: frames, shadowFrames: st.stats.shadowFrames - shadowFrames0 }, afterReplay: after,
       live: { frames: liveFrames, wallMs: Math.round(wall), msPerFrame: +(wall / Math.max(1, liveFrames)).toFixed(1), p50: ms[Math.floor(ms.length / 2)] ?? null, p95: ms[Math.floor(ms.length * 0.95)] ?? null, cpuSubmitMs: +st.stats.cpuMs.toFixed(2) },
       idleFramesIn2_5s: idleFrames, canvas: [st.renderer.domElement.width, st.renderer.domElement.height], dpr: devicePixelRatio, timing: B.stats().timing, flaps: st.flapLog.length, flapKeys: [...new Set(st.flapLog.map((f) => f.key))].length };
