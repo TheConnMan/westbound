@@ -73,12 +73,17 @@ export class AnthropicChatClient implements ChatCompletionClient {
       return null;
     }
 
-    if (!Array.isArray(body.content)) return null;
-    const text = body.content
+    const blocks = Array.isArray(body.content) ? body.content : [];
+    const text = blocks
       .filter((block): block is { type: "text"; text: string } => block?.type === "text" && typeof block.text === "string")
       .map((block) => block.text)
       .join(" ")
       .trim();
+    if (!text) {
+      // Shape only, never text: enough to tell a refusal or an empty turn from a parsing problem.
+      const stop = (body as { stop_reason?: unknown }).stop_reason;
+      console.warn(`Westbound chat model gave no text (stop ${String(stop)}, blocks ${blocks.map((b) => b?.type).join(",") || "none"})`);
+    }
     return text || null;
   }
 }
