@@ -45,6 +45,8 @@ export interface PlaytestReport {
   seatKinds: string[];
   elapsedMs: number;
   chatSkipped: boolean;
+  observed: boolean;
+  replayCursors: number[] | null;
 }
 
 export function emptyChecks(): CheckFlags {
@@ -87,7 +89,25 @@ function money(units: number): string {
 
 function kindLabel(kind: string): string {
   if (kind === "ai") return "AI";
+  if (kind === "timeout") return "timeout";
+  if (kind === "human") return "human";
   return kind;
+}
+
+function kindCounts(turns: { kind: string }[]): { human: number; ai: number; timeout: number } {
+  const counts = { human: 0, ai: 0, timeout: 0 };
+  for (const turn of turns) {
+    if (turn.kind === "human" || turn.kind === "ai" || turn.kind === "timeout") counts[turn.kind] += 1;
+  }
+  return counts;
+}
+
+function gapsFor(turns: Analysis["turns"], kind: string): number[] {
+  const values: number[] = [];
+  for (const turn of turns) {
+    if (turn.kind === kind && turn.gapMs !== null) values.push(turn.gapMs);
+  }
+  return values;
 }
 
 function baselinePct(value: number | null): string {
@@ -167,23 +187,44 @@ function standingLine(standing: ScoreStanding, state: GameState, kinds: string[]
   return `${standing.rank}. Seat ${standing.seat} (${kind}, ${home}), net worth ${money(standing.total)}, cash ${money(standing.cash)}, bonds ${standing.bonds}, arrears ${money(standing.arrears)}.`;
 }
 
+function wallClockLines(analysis: Analysis): string[] {
+  const counts = kindCounts(analysis.turns);
+  const lines = [
+    "Wall-clock gaps subtract the previous turn's completedAt from this turn's completedAt. The first gap starts from the game's created time when that time is known. For a human seat, the gap is how long that player took.",
+    `Human gaps averaged ${fmt(mean(gapsFor(analysis.turns, "human")))} ms (max ${fmt(maxOf(gapsFor(analysis.turns, "human")))} ms) across ${gapsFor(analysis.turns, "human").length} turns.`,
+    `AI gaps averaged ${fmt(mean(gapsFor(analysis.turns, "ai")))} ms (max ${fmt(maxOf(gapsFor(analysis.turns, "ai")))} ms) across ${gapsFor(analysis.turns, "ai").length} turns.`,
+    `Timeout gaps averaged ${fmt(mean(gapsFor(analysis.turns, "timeout")))} ms (max ${fmt(maxOf(gapsFor(analysis.turns, "timeout")))} ms) across ${gapsFor(analysis.turns, "timeout").length} turns.`,
+    `Turns by kind: ${counts.human} human, ${counts.ai} AI, ${counts.timeout} timeout.`,
+  ];
+  return lines;
+}
+
 export function renderMarkdown(report: PlaytestReport, baseline: BaselineFigures | null): string {
   const lines: string[] = [];
   lines.push("# Playtest");
   lines.push("");
-  const humans = report.humans === 1 ? "1 human" : `${report.humans} humans`;
-  const length = report.toEnd ? "Played to the end." : `Played ${report.turnsPlayed} turns (cap ${report.turnCap ?? report.turnsPlayed}).`;
-  lines.push(
-    `${report.seats} seats, ${humans}, AI level ${report.aiLevel}, human policy ${report.policy}, seed ${report.seed}. ${length}`,
-  );
-  lines.push(
-    `Status: ${report.status ?? "unknown"}. Rounds completed: ${report.rounds ?? "unknown"}. Turns recorded: ${report.turnsPlayed}. Elapsed ${fmt(report.elapsedMs)} ms.`,
-  );
-  lines.push(
-    "Human actions use this seed. The server draws its own seed for rules and for AI seats.",
-  );
-  if (report.failures.length === 0) lines.push("Checks passed.");
-  else lines.push(`Checks failed: ${report.failures.join(" ")}`);
+  if (report.observed) {
+    const kinds = report.seatKinds.length === 0 ? "unknown" : report.seatKinds.join(", ");
+    lines.push(`Observed game ${report.gameId ?? "unknown"}. ${report.seats} seats (${kinds}).`);
+    lines.push(
+      `Status: ${report.status ?? "unknown"}. Rounds completed: ${report.rounds ?? "unknown"}. Turns recorded: ${report.turnsPlayed}. Read in ${fmt(report.elapsedMs)} ms.`,
+    );
+    if (report.failures.length > 0) lines.push(`Could not finish the report: ${report.failures.join(" ")}`);
+  } else {
+    const humans = report.humans === 1 ? "1 human" : `${report.humans} humans`;
+    const length = report.toEnd ? "Played to the end." : `Played ${report.turnsPlayed} turns (cap ${report.turnCap ?? report.turnsPlayed}).`;
+    lines.push(
+      `${report.seats} seats, ${humans}, AI level ${report.aiLevel}, human policy ${report.policy}, seed ${report.seed}. ${length}`,
+    );
+    lines.push(
+      `Status: ${report.status ?? "unknown"}. Rounds completed: ${report.rounds ?? "unknown"}. Turns recorded: ${report.turnsPlayed}. Elapsed ${fmt(report.elapsedMs)} ms.`,
+    );
+    lines.push(
+      "Human actions use this seed. The server draws its own seed for rules and for AI seats.",
+    );
+    if (report.failures.length === 0) lines.push("Checks passed.");
+    else lines.push(`Checks failed: ${report.failures.join(" ")}`);
+  }
   lines.push("");
 
   const analysis = report.analysis;
@@ -204,16 +245,35 @@ export function renderMarkdown(report: PlaytestReport, baseline: BaselineFigures
   }
   lines.push("## Timing");
   lines.push("");
-  lines.push(
-    `Human turn server round trip averaged ${fmt(mean(humanRt))} ms (max ${fmt(maxOf(humanRt))} ms) across ${humanRt.length} posts. That time includes any AI turns the server played before it responded.`,
-  );
-  const chainCount = chains.size;
-  lines.push(
-    `AI chains averaged ${fmt(mean([...chains.values()]))} ms (max ${fmt(maxOf([...chains.values()]))} ms) across ${chainCount} ${chainCount === 1 ? "chain" : "chains"}. Each chain's time is the round trip of the request that played those AI seats, counted once.`,
-  );
+  if (humanRt.length > 0 || chains.size > 0) {
+    lines.push(
+      `Human turn server round trip averaged ${fmt(mean(humanRt))} ms (max ${fmt(maxOf(humanRt))} ms) across ${humanRt.length} posts. That time includes any AI turns the server played before it responded.`,
+    );
+    const chainCount = chains.size;
+    lines.push(
+      `AI chains averaged ${fmt(mean([...chains.values()]))} ms (max ${fmt(maxOf([...chains.values()]))} ms) across ${chainCount} ${chainCount === 1 ? "chain" : "chains"}. Each chain's time is the round trip of the request that played those AI seats, counted once.`,
+    );
+  }
   lines.push(`Local engine replay averaged ${fmt(mean(replay), 2)} ms per turn.`);
+  if (analysis.turns.some((turn) => turn.completedAt !== null)) {
+    for (const line of wallClockLines(analysis)) lines.push(line);
+  } else {
+    const counts = kindCounts(analysis.turns);
+    lines.push(`Turns by kind: ${counts.human} human, ${counts.ai} AI, ${counts.timeout} timeout.`);
+  }
   lines.push("Per-turn times are in report.json.");
   lines.push("");
+
+  if (report.replayCursors) {
+    lines.push("## Replay acknowledgements");
+    lines.push("");
+    report.replayCursors.forEach((cursor, seat) => {
+      lines.push(cursor > 0
+        ? `Seat ${seat} acknowledged through turn ${cursor}.`
+        : `Seat ${seat} has not acknowledged a turn.`);
+    });
+    lines.push("");
+  }
 
   lines.push("## Routes");
   lines.push("");
@@ -257,7 +317,11 @@ export function renderMarkdown(report: PlaytestReport, baseline: BaselineFigures
 
   lines.push("## Standings");
   lines.push("");
-  if (report.finished && report.serverScores !== null) {
+  if (report.observed) {
+    lines.push(report.finished
+      ? "Standings are the engine score of the final snapshot, printed with formatMoney."
+      : "The game is still in progress. Standings are the engine score of the latest snapshot, printed with formatMoney.");
+  } else if (report.finished && report.serverScores !== null) {
     lines.push("The server score matches the engine score of the final snapshot.");
   } else {
     lines.push("The server scores field is empty until the game ends. These standings are the engine score of the latest snapshot.");
@@ -305,6 +369,8 @@ export function writeReport(outDir: string, report: PlaytestReport, baseline: Ba
     failures: report.failures,
     serverScores: report.serverScores,
     seatKinds: report.seatKinds,
+    observed: report.observed,
+    replayCursors: report.replayCursors,
     baseline: report.analysis && baseline ? baselineParagraphs(report.analysis, baseline, report.finished) : [],
     turns: report.analysis?.turns ?? [],
     trackBuiltBySeat: report.analysis?.trackBuiltBySeat ?? {},

@@ -7,6 +7,7 @@ Headless client for a Westbound server. It plays through the same HTTP API as a 
 1. `npm run playtest -- --base <url> [--seats 4] [--humans 2] [--ai-level standard] [--policy standard|easy|random|greedy-town] [--seed N] [--turns N|--to-end] [--origin <origin>] [--out <dir>]`
 2. `npm run playtest:local` starts the Worker on a free port, plays 4 seats and 2 humans through all 16 rounds, and stops the Worker.
 3. `npm run smoke:preview -- --base <url>` plays 3 seats and 2 humans for 3 rounds. It checks the lobby claim, chat between the humans, an events-since reconnect, and the score.
+4. `npm run playtest:report -- --base <url> (--list | --game <id>) [--out <dir>]` reads a game the maintainer is not seated in. `--list` prints recent games. `--game` writes the same `report.json` and `report.md` as a driver run, including turn gaps from each turn's `completedAt`. Set `WESTBOUND_ADMIN_TOKEN` in the environment to the Worker `ADMIN_TOKEN`. The token is not a flag and is not written to disk. The server must have `ADMIN_TOKEN` set, or the admin routes respond as missing.
 
 With neither `--turns` nor `--to-end`, `playtest` plays to the end. `playtest:local` does the same unless you pass `--turns`.
 

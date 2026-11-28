@@ -87,6 +87,12 @@ function member(match: Match, userId: string): Seat {
   return seat;
 }
 
+function createdAtOf(match: Match): number {
+  const value = match.createdAt;
+  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) return value;
+  return match.lastActivity;
+}
+
 function convertGameError(error: GameError): ApiError {
   const status = error.code === "host_required" ? 403 : 409;
   return new ApiError(status, error.code, error.message);
@@ -179,6 +185,14 @@ export class GameObject extends DurableObject<Env> {
     }
 
     const match = this.load();
+    if (request.headers.get("X-Westbound-Admin") === "1") {
+      if (key === "GET /events") return json(this.events(match, cursor(url.searchParams.get("since"), "since")));
+      if (key === "GET /snapshot") {
+        const turn = url.searchParams.get("turn");
+        return json(this.snapshot(match, turn === null ? this.latestTurn(match) : cursor(turn, "turn")));
+      }
+      return notFound();
+    }
     const seat = member(match, userId);
     switch (key) {
       case "GET /view": return json({ game: this.view(match, userId) });
@@ -366,16 +380,21 @@ export class GameObject extends DurableObject<Env> {
   private async replayAck(request: Request, userId: string): Promise<Response> {
     const { turn } = await readJson(request);
     if (typeof turn !== "number" || !Number.isSafeInteger(turn) || turn < 0) badRequest("Expected a turn of 0 or more");
-    const match = this.ctx.storage.transactionSync(() => {
+    const acknowledged = this.ctx.storage.transactionSync(() => {
       const match = this.load();
       const seat = member(match, userId);
       if (turn > this.latestTurn(match)) badRequest("That turn has not been played yet");
       this.sql.exec(`
         INSERT INTO replay_cursors VALUES (?, ?) ON CONFLICT(seat) DO UPDATE SET turn = MAX(turn, excluded.turn)
       `, seat.seat, turn);
-      return match;
+      return { match, seat: seat.seat };
     });
-    return json({ game: this.view(match, userId) });
+    try {
+      await directory(this.env).noteReplayCursor(acknowledged.match.id, acknowledged.seat, turn);
+    } catch {
+      console.warn("Westbound replay cursor index update failed");
+    }
+    return json({ game: this.view(acknowledged.match, userId) });
   }
 
   private rememberName(userId: string, displayName: string | null): void {
@@ -532,7 +551,22 @@ export class GameObject extends DurableObject<Env> {
       lastActivity: match.lastActivity, revision: match.revision, inviteHash: match.inviteHash,
       members: match.seats.flatMap(({ userId, seat }) => userId === null ? [] : [{ userId, seat }]),
       notice: match.notice,
+      seatCount: match.seats.length,
+      seatKinds: match.seats.map((seat) => seat.kind),
+      createdAt: createdAtOf(match),
+      turn: this.latestTurn(match),
+      replayCursors: this.cursorList(match),
     } : null;
+  }
+
+  private replayCursorMap(): Map<number, number> {
+    return new Map(this.sql.exec<{ seat: number; turn: number }>("SELECT seat, turn FROM replay_cursors")
+      .toArray().map((row) => [row.seat, row.turn]));
+  }
+
+  private cursorList(match: Match): number[] {
+    const cursors = this.replayCursorMap();
+    return match.seats.map((seat) => cursors.get(seat.seat) ?? 0);
   }
 
   private view(match: Match, userId: string) {
@@ -541,8 +575,7 @@ export class GameObject extends DurableObject<Env> {
     const names = new Map(this.sql.exec<{ user_id: string; display_name: string }>(
       "SELECT user_id, display_name FROM member_names",
     ).toArray().map((row) => [row.user_id, row.display_name]));
-    const cursors = new Map(this.sql.exec<{ seat: number; turn: number }>("SELECT seat, turn FROM replay_cursors")
-      .toArray().map((row) => [row.seat, row.turn]));
+    const cursors = this.replayCursorMap();
     const seats = match.seats.map((s) => ({
       ...s, displayName: s.userId === null ? null : names.get(s.userId) ?? null, replayCursor: cursors.get(s.seat) ?? 0,
     }));

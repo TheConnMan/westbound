@@ -118,6 +118,8 @@ export async function runPlaytest(options: PlaytestOptions): Promise<number> {
     seatKinds: [],
     elapsedMs: 0,
     chatSkipped: options.humans < 2,
+    observed: false,
+    replayCursors: null,
   };
   let baseline: BaselineFigures | null = null;
   let printed = 0;
@@ -355,6 +357,9 @@ export async function runPlaytest(options: PlaytestOptions): Promise<number> {
     report.finished = finalView.status === "completed";
     report.serverScores = finalView.scores;
     report.seatKinds = finalView.seats.map((seat) => seat.kind);
+    report.replayCursors = finalView.seats.every((seat) => seat.replayCursor !== null)
+      ? finalView.seats.map((seat) => seat.replayCursor ?? 0)
+      : null;
     const finalFeed = await host.client.allTurns(gameId, 0);
     report.turnsPlayed = finalFeed.latestTurn;
     if (analysis === null && finalFeed.turns.length > 0) analysis = await verifyReplay(host.client);

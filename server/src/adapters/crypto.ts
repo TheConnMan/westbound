@@ -21,6 +21,21 @@ export async function sha256(value: string): Promise<string> {
   return bytesToBase64Url(new Uint8Array(digest));
 }
 
+// Compare digests, not the raw strings, so a shorter guess does not return early.
+export async function tokensMatch(provided: string, secret: string): Promise<boolean> {
+  const encoder = new TextEncoder();
+  const [left, right] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(provided)),
+    crypto.subtle.digest("SHA-256", encoder.encode(secret)),
+  ]);
+  const actual = new Uint8Array(left);
+  const expected = new Uint8Array(right);
+  let difference = actual.length === expected.length ? 0 : 1;
+  const length = Math.max(actual.length, expected.length);
+  for (let index = 0; index < length; index++) difference |= (actual[index] ?? 0) ^ (expected[index] ?? 0);
+  return difference === 0;
+}
+
 export async function deriveTurnSeeds(secret: string, fromTurn: number, count: number): Promise<Map<number, number>> {
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(

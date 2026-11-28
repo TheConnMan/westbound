@@ -17,6 +17,7 @@ export interface Env {
   ANTHROPIC_API_KEY?: string;
   AI_CHAT_MAX_PER_GAME?: string;
   AI_CHAT_MAX_PER_DAY?: string;
+  ADMIN_TOKEN?: string;
 }
 
 export interface PublicUser {
@@ -35,6 +36,11 @@ export interface GameProjection {
   inviteHash: string | null;
   members: { userId: string; seat: number }[];
   notice: Notice | null;
+  seatCount: number;
+  seatKinds: ("human" | "ai")[];
+  createdAt: number;
+  turn: number;
+  replayCursors: number[];
 }
 
 export function directory(env: Env): DurableObjectStub<DirectoryObject> {

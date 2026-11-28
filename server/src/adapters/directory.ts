@@ -13,6 +13,9 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const AI_CHAT_DAILY_RETENTION_DAYS = 30;
+const IP_ATTEMPT_LIMIT = 60;
+const IP_ATTEMPT_WINDOW_MS = 15 * MINUTE;
+const ADMIN_LIST_CAP = 100;
 
 function aiChatLimit(value: string | undefined, defaultValue: number): number {
   const parsed = value === undefined || value === "" ? defaultValue : Number(value);
@@ -41,6 +44,50 @@ function usernameOf(value: unknown): string {
 
 function sessionCookie(token: string, seconds: number): string {
   return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${seconds}`;
+}
+
+export function requestClientIp(request: Request, headerName: string | undefined): string {
+  return request.headers.get(headerName ?? "CF-Connecting-IP")?.slice(0, 128) || "unknown";
+}
+
+function cursorNumber(value: unknown): number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : 0;
+}
+
+function mergeReplayCursors(stored: string | null, incoming: readonly number[]): string {
+  let previous: unknown = [];
+  if (stored) {
+    try {
+      previous = JSON.parse(stored) as unknown;
+    } catch {
+      previous = [];
+    }
+  }
+  const prior = Array.isArray(previous) ? previous : [];
+  const width = Math.max(prior.length, incoming.length);
+  const merged: number[] = [];
+  for (let index = 0; index < width; index++) {
+    merged.push(Math.max(cursorNumber(prior[index]), cursorNumber(incoming[index])));
+  }
+  return JSON.stringify(merged);
+}
+
+function parseStringList(value: string): string[] {
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function parseCursorList(value: string): number[] {
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    return Array.isArray(parsed) ? parsed.map(cursorNumber) : [];
+  } catch {
+    return [];
+  }
 }
 
 export function sessionToken(request: Request): string | null {
@@ -183,17 +230,27 @@ export class DirectoryObject extends DurableObject<Env> {
 
   syncGame(game: GameProjection): void {
     const notice = this.ctx.storage.transactionSync(() => {
-      const previous = this.sql.exec<{ revision: number; last_notice: number }>(
-        "SELECT revision, last_notice FROM game_projection WHERE game_id = ?", game.id,
+      const previous = this.sql.exec<{ revision: number; last_notice: number; replay_cursors: string }>(
+        "SELECT revision, last_notice, replay_cursors FROM game_projection WHERE game_id = ?", game.id,
       ).toArray()[0];
       if (previous && previous.revision >= game.revision) return null;
       const noticeNumber = game.notice ? game.notice.turn * 2 + Number(game.notice.kind === "deadline_soon") : 0;
       const lastNotice = previous?.last_notice ?? 0;
+      const cursors = mergeReplayCursors(previous?.replay_cursors ?? null, game.replayCursors);
       this.sql.exec(`
-        INSERT INTO game_projection (game_id, revision, invite_hash, last_notice) VALUES (?, ?, ?, ?)
+        INSERT INTO game_projection (
+          game_id, revision, invite_hash, last_notice, title, status, seat_count, seat_kinds,
+          created_at, last_activity, turn, replay_cursors
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(game_id) DO UPDATE SET
-          revision = excluded.revision, invite_hash = excluded.invite_hash, last_notice = excluded.last_notice
-      `, game.id, game.revision, game.inviteHash, Math.max(lastNotice, noticeNumber));
+          revision = excluded.revision, invite_hash = excluded.invite_hash, last_notice = excluded.last_notice,
+          title = excluded.title, status = excluded.status, seat_count = excluded.seat_count,
+          seat_kinds = excluded.seat_kinds,
+          created_at = CASE WHEN game_projection.created_at > 0 THEN game_projection.created_at ELSE excluded.created_at END,
+          last_activity = excluded.last_activity, turn = excluded.turn, replay_cursors = excluded.replay_cursors
+      `, game.id, game.revision, game.inviteHash, Math.max(lastNotice, noticeNumber),
+        game.title, game.status, game.seatCount, JSON.stringify(game.seatKinds),
+        game.createdAt, game.lastActivity, game.turn, cursors);
       this.sql.exec("DELETE FROM game_index WHERE game_id = ?", game.id);
       for (const member of game.members) {
         this.sql.exec(`
@@ -249,7 +306,7 @@ export class DirectoryObject extends DurableObject<Env> {
     const username = usernameOf(body.username);
     const ip = this.clientIp(request);
     const attemptKey = `login:${username}:${ip}`;
-    this.consumeRateLimit(`login-ip:${ip}`, 60, 15 * MINUTE);
+    this.consumeRateLimit(`login-ip:${ip}`, IP_ATTEMPT_LIMIT, IP_ATTEMPT_WINDOW_MS);
     this.assertNotLocked(attemptKey);
     const user = this.sql.exec<UserRow>("SELECT * FROM users WHERE username = ?", username).toArray()[0];
     const password = typeof body.password === "string" && body.password.length >= 12 && body.password.length <= 128
@@ -299,7 +356,71 @@ export class DirectoryObject extends DurableObject<Env> {
   }
 
   private clientIp(request: Request): string {
-    return request.headers.get(this.env.CLIENT_IP_HEADER ?? "CF-Connecting-IP")?.slice(0, 128) || "unknown";
+    return requestClientIp(request, this.env.CLIENT_IP_HEADER);
+  }
+
+  allowAdminRequest(ip: string): { ok: true } | { ok: false; status: 429; code: string; error: string } {
+    try {
+      this.consumeRateLimit(`admin-ip:${ip.slice(0, 128) || "unknown"}`, IP_ATTEMPT_LIMIT, IP_ATTEMPT_WINDOW_MS);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 429) {
+        return { ok: false, status: 429, code: error.code, error: error.message };
+      }
+      throw error;
+    }
+    return { ok: true };
+  }
+
+  listAdminGames(since: number): {
+    games: {
+      id: string; title: string; status: string; seatCount: number; seatKinds: string[];
+      createdAt: number; lastActivity: number; turn: number; replayCursors: number[];
+    }[];
+    hasMore: boolean;
+  } {
+    const rows = this.sql.exec<{
+      id: string; title: string; status: string; seatCount: number; seatKinds: string;
+      createdAt: number; lastActivity: number; turn: number; replayCursors: string;
+    }>(`
+      SELECT game_id AS id, title, status, seat_count AS seatCount, seat_kinds AS seatKinds,
+        created_at AS createdAt, last_activity AS lastActivity, turn, replay_cursors AS replayCursors
+      FROM game_projection
+      WHERE last_activity > ?
+      ORDER BY last_activity DESC, game_id DESC
+      LIMIT ?
+    `, since, ADMIN_LIST_CAP + 1).toArray();
+    const hasMore = rows.length > ADMIN_LIST_CAP;
+    return {
+      hasMore,
+      games: rows.slice(0, ADMIN_LIST_CAP).map((row) => ({
+        id: row.id,
+        title: row.title,
+        status: row.status,
+        seatCount: row.seatCount,
+        seatKinds: parseStringList(row.seatKinds),
+        createdAt: row.createdAt,
+        lastActivity: row.lastActivity,
+        turn: row.turn,
+        replayCursors: parseCursorList(row.replayCursors),
+      })),
+    };
+  }
+
+  noteReplayCursor(gameId: string, seat: number, turn: number): void {
+    if (!Number.isSafeInteger(seat) || seat < 0 || seat > 5) return;
+    if (!Number.isSafeInteger(turn) || turn < 0) return;
+    this.ctx.storage.transactionSync(() => {
+      const row = this.sql.exec<{ replay_cursors: string }>(
+        "SELECT replay_cursors FROM game_projection WHERE game_id = ?", gameId,
+      ).toArray()[0];
+      if (!row) return;
+      const incoming = Array.from({ length: seat + 1 }, () => 0);
+      incoming[seat] = turn;
+      this.sql.exec(
+        "UPDATE game_projection SET replay_cursors = ? WHERE game_id = ?",
+        mergeReplayCursors(row.replay_cursors, incoming), gameId,
+      );
+    });
   }
 
   private attempt(attemptKey: string): Attempt | undefined {

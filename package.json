@@ -16,6 +16,7 @@
     "simulate": "node packages/engine/scripts/simulate.ts",
     "playtest": "node tools/playtest/cli.ts",
     "playtest:local": "node tools/playtest/local.ts",
+    "playtest:report": "node tools/playtest/admin-report.ts",
     "smoke:preview": "node tools/playtest/smoke.ts",
     "test": "node --test packages/engine/test/contracts.test.ts packages/engine/test/map.test.ts packages/engine/test/engine.test.ts packages/engine/test/bots.test.ts packages/engine/test/money.test.ts && npm --prefix server test",
     "typecheck": "tsc -p tsconfig.json --noEmit",

@@ -31,6 +31,7 @@ export interface GameSeat {
   seat: number;
   kind: "human" | "ai";
   aiLevel: string | null;
+  replayCursor: number | null;
 }
 
 export interface GameView {
@@ -56,6 +57,7 @@ export interface ServerTurn {
   actions: unknown[];
   seed: number;
   events: unknown[];
+  completedAt: number | null;
 }
 
 export interface ChatMessage {
@@ -99,10 +101,12 @@ function asSeat(value: unknown): GameSeat {
   const kind = record.kind;
   if (kind !== "human" && kind !== "ai") throw new Error("Seat kind was not human or ai");
   const aiLevel = record.aiLevel;
+  const replayCursor = record.replayCursor;
   return {
     seat: asNumber(record.seat, "Seat index"),
     kind,
     aiLevel: aiLevel === null || typeof aiLevel === "string" ? aiLevel : null,
+    replayCursor: typeof replayCursor === "number" && Number.isFinite(replayCursor) ? replayCursor : null,
   };
 }
 
@@ -129,13 +133,14 @@ export function asGameView(body: unknown): GameView {
   };
 }
 
-function asTurn(value: unknown): ServerTurn {
+export function asServerTurn(value: unknown): ServerTurn {
   const record = asRecord(value, "Turn");
   const kind = record.kind;
   if (kind !== "human" && kind !== "ai" && kind !== "timeout") throw new Error("Turn kind was not recognized");
   if (!Array.isArray(record.actions) || !Array.isArray(record.events)) {
     throw new Error("Turn record is missing actions or events");
   }
+  const completedAt = record.completedAt;
   return {
     turn: asNumber(record.turn, "turn"),
     round: asNumber(record.round, "round"),
@@ -144,6 +149,7 @@ function asTurn(value: unknown): ServerTurn {
     actions: record.actions,
     seed: asNumber(record.seed, "seed"),
     events: record.events,
+    completedAt: typeof completedAt === "number" && Number.isFinite(completedAt) ? completedAt : null,
   };
 }
 
@@ -273,7 +279,7 @@ export class Client {
       if (result.status !== 200) throw new Error(`Events failed: ${errorText(result.status, result.body)}`);
       const record = asRecord(result.body, "Events");
       if (!Array.isArray(record.turns)) throw new Error("Events response has no turns");
-      const batch = record.turns.map(asTurn);
+      const batch = record.turns.map(asServerTurn);
       latestTurn = asNumber(record.latestTurn, "latestTurn");
       for (const turn of batch) turns.push(turn);
       const hasMore = record.hasMoreTurns === true;
@@ -334,6 +340,28 @@ export class Client {
     }
     return { status: response.status, body: parsed, ms, setCookie: response.headers.getSetCookie() };
   }
+}
+
+export async function adminGet(base: string, token: string, pathName: string): Promise<unknown> {
+  const root = base.endsWith("/") ? base.slice(0, -1) : base;
+  const response = await fetch(`${root}${pathName}`, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  const text = await response.text();
+  let body: unknown = null;
+  if (text.length > 0) {
+    try {
+      body = JSON.parse(text) as unknown;
+    } catch {
+      throw new Error(`GET ${pathName}: HTTP ${response.status} returned a non-JSON body`);
+    }
+  }
+  if (response.status === 429) throw new Error(`GET ${pathName} was rate limited`);
+  if (response.status === 404) throw new Error(`GET ${pathName} was not found`);
+  if (response.status !== 200) throw new Error(`GET ${pathName} failed: ${errorText(response.status, body)}`);
+  return body;
 }
 
 export async function registerAccount(client: Client, displayName: string): Promise<Client> {

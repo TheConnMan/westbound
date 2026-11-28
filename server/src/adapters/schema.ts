@@ -35,6 +35,22 @@ export const DIRECTORY_MIGRATIONS = [`
   CREATE TABLE ai_chat_daily_usage (
     utc_day TEXT PRIMARY KEY, replies INTEGER NOT NULL
   );
+`, `
+  ALTER TABLE game_projection ADD COLUMN title TEXT NOT NULL DEFAULT '';
+  ALTER TABLE game_projection ADD COLUMN status TEXT NOT NULL DEFAULT 'waiting';
+  ALTER TABLE game_projection ADD COLUMN seat_count INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE game_projection ADD COLUMN seat_kinds TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE game_projection ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE game_projection ADD COLUMN last_activity INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE game_projection ADD COLUMN turn INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE game_projection ADD COLUMN replay_cursors TEXT NOT NULL DEFAULT '[]';
+  CREATE INDEX game_projection_activity ON game_projection(last_activity DESC, game_id DESC);
+  UPDATE game_projection SET
+    title = COALESCE((SELECT title FROM game_index WHERE game_index.game_id = game_projection.game_id LIMIT 1), title),
+    status = COALESCE((SELECT status FROM game_index WHERE game_index.game_id = game_projection.game_id LIMIT 1), status),
+    last_activity = COALESCE((SELECT MAX(last_activity) FROM game_index WHERE game_index.game_id = game_projection.game_id), last_activity),
+    created_at = COALESCE((SELECT MIN(last_activity) FROM game_index WHERE game_index.game_id = game_projection.game_id), created_at)
+  WHERE created_at = 0;
 `];
 
 export const GAME_MIGRATIONS = [`
