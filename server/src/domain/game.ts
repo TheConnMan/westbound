@@ -224,8 +224,14 @@ export function advanceBots(match: Match, rules: GameRules, changes: Changes, no
       match.notice = { userId: seat.userId!, kind: "your_turn", turn: match.turn, deadline: match.deadline };
       return true;
     }
-    const actions = rules.botTurn(match.state, seat.seat, seedFor(match.turn), seat.aiLevel!);
-    completeTurn(match, rules, changes, seat, "ai", actions, now, seedFor);
+    // A bot or engine disagreement must never wedge the game: fall back to a pass, which every adapter accepts.
+    try {
+      const actions = rules.botTurn(match.state, seat.seat, seedFor(match.turn), seat.aiLevel!);
+      completeTurn(match, rules, changes, seat, "ai", actions, now, seedFor);
+    } catch (error) {
+      console.error(`bot turn ${match.turn} for seat ${seat.seat} failed, passing instead`, error);
+      completeTurn(match, rules, changes, seat, "ai", [], now, seedFor);
+    }
     changed = true;
   }
   return changed;

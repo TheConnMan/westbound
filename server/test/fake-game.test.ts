@@ -94,3 +94,32 @@ describe("Generic sync domain with fake race-to-10 adapter", () => {
     expect(match.scores).toBeTruthy();
   });
 });
+
+describe("bot failures", () => {
+  test("a bot move the rules reject becomes a pass instead of wedging the game", () => {
+    const badBot = { ...fakeGame, botTurn: () => [99] };
+    const match = createLobby(
+      {
+        id: "fake-match-bad-bot", title: "Bad bot", hostId: "u0", seed: "secret",
+        config: { seatCount: 2, options: null }, rulesVersion: fakeGame.version,
+        timing: { turnMs: 5_000, reminderLeadMs: 1_000, maxMisses: 2 }, inviteHash: null,
+      },
+      2,
+      new Map([[1, "standard"]]),
+      0,
+    );
+    const changes = emptyChanges();
+    startIfFull(match, badBot, changes, seedFor);
+    expect(match.status).toBe("active");
+    const human = currentSeat(match)!;
+    expect(human.seat).toBe(0);
+    advanceBots(match, badBot, changes, 0, seedFor);
+    submitTurn(match, badBot, changes, human, 1, [1], 1, seedFor);
+    advanceBots(match, badBot, changes, 1, seedFor);
+    // Seat 1 closes round 1 and, with the starting seat rotating, opens round 2; both turns become passes.
+    const botTurns = changes.turns.filter((t) => t.seat === 1);
+    expect(botTurns.map((t) => [t.kind, t.actions])).toEqual([["ai", []], ["ai", []]]);
+    expect(match.turn).toBe(4);
+    expect(currentSeat(match)!.seat).toBe(0);
+  });
+});
