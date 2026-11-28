@@ -1,6 +1,6 @@
 # Research: reusing the fourward sync engine
 
-Source repo: ~/git/theconnman/fourward. Line numbers refer to `worker/fourward-data.ts` unless another file is named.
+Source repo: the fourward repo (github.com/TheConnMan/fourward). Line numbers refer to `worker/fourward-data.ts` unless another file is named.
 
 ## 1. How fourward works
 
