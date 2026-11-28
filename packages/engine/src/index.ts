@@ -132,3 +132,5 @@ export {
   score,
   type BuildPrice,
 } from "./engine.ts";
+
+export { botTurn, evaluateState, type BotLevel } from "./bots/index.ts";
