@@ -315,7 +315,7 @@ describe("Package 1: engine and sync contracts", () => {
     assert.deepEqual(restored, state);
 
     // Version rejection on snapshot
-    const tampered = { ...(JSON.parse(serialized) as Record<string, unknown>), rulesVersion: "westbound-v2" };
+    const tampered = { ...(JSON.parse(serialized) as Record<string, unknown>), rulesVersion: "westbound-v0" };
     assert.throws(
       () => validateSnapshot(tampered),
       (err: unknown) => err instanceof RuleError && err.code === "VERSION_MISMATCH",

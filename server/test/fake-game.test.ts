@@ -67,18 +67,25 @@ describe("Generic sync domain with fake race-to-10 adapter", () => {
     advanceBots(match, fakeGame, changes, now + 5_000, seedFor);
     submitTurn(match, fakeGame, changes, match.seats[1], 2, [1], now + 5_100, seedFor);
     advanceBots(match, fakeGame, changes, now + 5_100, seedFor);
-    submitTurn(match, fakeGame, changes, match.seats[1], 3, [1], now + 5_200, seedFor);
-    advanceBots(match, fakeGame, changes, now + 5_200, seedFor);
 
-    expect(advanceClock(match, fakeGame, changes, now + 10_200, seedFor)).toBe(true);
+    // Round 2 opens with seat 0 again; its second miss on turn 3 drops it to AI
+    expect(advanceClock(match, fakeGame, changes, now + 10_100, seedFor)).toBe(true);
     expect(match.seats[0]).toMatchObject({ kind: "ai", status: "dropped", missedTurns: 2 });
+    expect(match.turn).toBe(4);
+    advanceBots(match, fakeGame, changes, now + 10_100, seedFor);
+
+    // Seat 1 plays turn 4, then AI seat 0 plays turn 5
+    submitTurn(match, fakeGame, changes, match.seats[1], 4, [1], now + 10_200, seedFor);
+    advanceBots(match, fakeGame, changes, now + 10_200, seedFor);
+    expect(changes.turns.at(-1)).toMatchObject({ seat: 0, kind: "ai" });
 
     // Reclaim queues restore for seat 0's next turn boundary
     queueReclaim(match, match.seats[0]);
     expect(match.seats[0].reclaimPending).toBe(true);
 
-    // Advance AI seat 0 on turn 5, wait for seat 1 to play turns 6 & 7, then reclaim triggers
-    advanceBots(match, fakeGame, changes, now + 10_200, seedFor);
+    // Seat 1 plays turn 6, then reclaim triggers as seat 0's turn 7 opens
+    submitTurn(match, fakeGame, changes, match.seats[1], 6, [1], now + 10_250, seedFor);
+    advanceBots(match, fakeGame, changes, now + 10_250, seedFor);
     expect(match.seats[0].kind).toBe("human");
     expect(match.seats[0].reclaimPending).toBe(false);
 
@@ -116,10 +123,10 @@ describe("bot failures", () => {
     advanceBots(match, badBot, changes, 0, seedFor);
     submitTurn(match, badBot, changes, human, 1, [1], 1, seedFor);
     advanceBots(match, badBot, changes, 1, seedFor);
-    // Seat 1 closes round 1 and, with the starting seat rotating, opens round 2; both turns become passes.
+    // Seat 1's rejected turn becomes a pass and closes round 1; round 2 opens with the human again.
     const botTurns = changes.turns.filter((t) => t.seat === 1);
-    expect(botTurns.map((t) => [t.kind, t.actions])).toEqual([["ai", []], ["ai", []]]);
-    expect(match.turn).toBe(4);
+    expect(botTurns.map((t) => [t.kind, t.actions])).toEqual([["ai", []]]);
+    expect(match.turn).toBe(3);
     expect(currentSeat(match)!.seat).toBe(0);
   });
 });

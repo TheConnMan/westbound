@@ -103,7 +103,7 @@ describe("Package 3: rules engine", () => {
     assert.equal(rentEv.seat, 0); // Envelope seat is the acting seat of the resolved turn
   });
 
-  it("rotates active seat (r + s) % N across all 16 rounds for seat counts 2 through 6", () => {
+  it("alternates seats strictly, seat 0 leading every one of the 16 rounds, for seat counts 2 through 6", () => {
     for (let seatCount = 2; seatCount <= 6; seatCount++) {
       let state = createGame({ seatCount }, 100 + seatCount);
       for (let r = 0; r < 16; r++) {
@@ -113,7 +113,7 @@ describe("Package 3: rules engine", () => {
         assert.deepEqual(state.historyCardIds, [...ROUND_CALENDAR[r]!.historyCardIds]);
 
         for (let s = 0; s < seatCount; s++) {
-          const expectedSeat = (r + s) % seatCount;
+          const expectedSeat = s;
           const expectedTurn = r * seatCount + s;
           assert.equal(activeSeat(state), expectedSeat);
           assert.equal(state.turn, expectedTurn);
@@ -733,9 +733,11 @@ describe("Package 3: rules engine", () => {
       ],
     );
 
-    // Seat 1 plays through insolvency: passes with $0 cash; round 1 starts with seat 1 again (rotation),
-    // getting +$1 rent, owing $1 arrears + $2 interest = $3 -> pays $1, arrears becomes $2, cash $0.
-    const t2 = applyTurn(t1.state, 1, [], 2);
+    // Seat 1 plays through insolvency: passes with $0 cash; round 1 opens with seat 0, who passes, then seat 1
+    // gets +$1 rent, owing $1 arrears + $2 interest = $3 -> pays $1, arrears becomes $2, cash $0.
+    const round1 = applyTurn(t1.state, 1, [], 2).state;
+    assert.equal(activeSeat(round1), 0);
+    const t2 = applyTurn(round1, 0, [], 3);
     assert.equal(activeSeat(t2.state), 1);
     assert.equal(t2.state.seats[1]!.cash, 0);
     assert.equal(t2.state.seats[1]!.arrears, 2);
@@ -745,11 +747,10 @@ describe("Package 3: rules engine", () => {
     assert.equal(t4.seats[1]!.cash, 5);
     assert.equal(t4.seats[1]!.bonds, 3);
 
-    // Seat 0 passes -> opens round 2 slot 0 (seat 0 again), then seat 0 passes -> opens seat 1's turn:
+    // Round 2 opens with seat 0, who passes -> opens seat 1's turn:
     // rent +$1 -> cash $6; totalDue = 2 arrears + 3 interest = 5 -> pays $5, arrears drops to 0, cash becomes $1
-    const before1 = applyTurn(t4, 0, [], 5).state;
-    assert.equal(activeSeat(before1), 0);
-    const t5 = applyTurn(before1, 0, [], 6);
+    assert.equal(activeSeat(t4), 0);
+    const t5 = applyTurn(t4, 0, [], 6);
     assert.equal(activeSeat(t5.state), 1);
     assert.equal(t5.state.seats[1]!.cash, 1);
     assert.equal(t5.state.seats[1]!.arrears, 0);
@@ -764,9 +765,8 @@ describe("Package 3: rules engine", () => {
     zeroBondArrears.seats[0]!.bonds = 0;
     zeroBondArrears.seats[0]!.arrears = 2;
     zeroBondArrears.seats[0]!.cash = 3;
-    // Advance from seat 1 -> round 3 opens with seat 1 -> seat 1 passes -> seat 0 opens
-    const after1 = applyTurn(zeroBondArrears, 1, [], 7).state;
-    const opened0 = applyTurn(after1, 1, [], 8);
+    // Seat 1 passes -> round 3 opens with seat 0
+    const opened0 = applyTurn(zeroBondArrears, 1, [], 7);
     assert.equal(activeSeat(opened0.state), 0);
     assert.equal(opened0.state.seats[0]!.arrears, 0);
     assert.equal(opened0.state.seats[0]!.cash, 2); // 3 + 1 rent - 2 arrears

@@ -603,7 +603,7 @@ function formatReport(stats: AggregateStats, opts: SimOptions, elapsedMs: number
   lines.push("");
 
   // Wins by rotation position
-  lines.push("## Wins by Rotation Position (Seat Index)");
+  lines.push("## Wins by Turn Position (Seat Index)");
   lines.push("| Seats | Games | Seat 0 | Seat 1 | Seat 2 | Seat 3 | Seat 4 | Seat 5 |");
   lines.push("| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
   for (let n = 2; n <= 6; n++) {

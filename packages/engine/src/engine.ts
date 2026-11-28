@@ -85,7 +85,8 @@ function assertSeed(seed: unknown): number {
 
 export function activeSeat(state: GameState): number | null {
   if (state.finished) return null;
-  return (state.round + state.slot) % state.seatCount;
+  // Strict alternation: seat 0 leads every round, so no seat ever takes two turns in a row.
+  return state.slot;
 }
 
 export function isOver(state: GameState): boolean {
@@ -915,7 +916,7 @@ export function applyTurn(
     });
   }
 
-  const nextSeat = (working.round + working.slot) % working.seatCount;
+  const nextSeat = working.slot;
   emit({ type: "turnOpened", nextSeat, nextTurn: working.turn });
 
   // Next-seat rent

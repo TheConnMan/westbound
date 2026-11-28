@@ -49,14 +49,14 @@ describe("AI turns, deadlines, alarms, and push delivery with the real Westbound
     });
     expect(game.legalActions!.length).toBeGreaterThan(0);
 
-    // Human plays a legal action; seats 1 & 2 (round 1) plus seats 1 & 2 (round 2) run immediately!
+    // Human plays a legal action; seats 1 & 2 run immediately, then round 2 opens with the human again.
     // Round 1: seat 0 (turn 1) -> seat 1 AI (turn 2) -> seat 2 AI (turn 3)
-    // Round 2: seat 1 AI (turn 4) -> seat 2 AI (turn 5) -> seat 0 human (turn 6)
+    // Round 2: seat 0 human (turn 4)
     const firstAction = game.legalActions!.find((a) => a.type === "ship") ?? { type: "issueBond" };
     const afterTurn1 = await result<{ game: View }>(await submit(game, host, 1, [firstAction]));
     expect(afterTurn1.game).toMatchObject({
       status: "active",
-      expectedTurn: 6,
+      expectedTurn: 4,
       currentSeat: 0,
       round: 2,
     });
@@ -65,8 +65,6 @@ describe("AI turns, deadlines, alarms, and push delivery with the real Westbound
       { turn: 1, seat: 0, kind: "human" },
       { turn: 2, seat: 1, kind: "ai" },
       { turn: 3, seat: 2, kind: "ai" },
-      { turn: 4, seat: 1, kind: "ai" },
-      { turn: 5, seat: 2, kind: "ai" },
     ]);
 
     // Finish the game and verify final scores match pure engine score()
@@ -112,9 +110,9 @@ describe("AI turns, deadlines, alarms, and push delivery with the real Westbound
     expect(fullLog.latestTurn).toBe(48);
     expect(fullLog.turns).toHaveLength(48);
     expect(fullLog.turns[0]).toMatchObject({ turn: 1, seat: 0, kind: "timeout", actions: [] });
-    expect(fullLog.turns[5]).toMatchObject({ turn: 6, seat: 0, kind: "timeout", actions: [] });
-    // Turns 7..48 (42 consecutive turns > 24-turn inline batch) were all played by AI via alarm continuation!
-    expect(fullLog.turns.slice(6).every((t) => t.kind === "ai")).toBe(true);
+    expect(fullLog.turns[3]).toMatchObject({ turn: 4, seat: 0, kind: "timeout", actions: [] });
+    // Turns 5..48 (44 consecutive turns > 24-turn inline batch) were all played by AI via alarm continuation.
+    expect(fullLog.turns.slice(4).every((t) => t.kind === "ai")).toBe(true);
 
     // Verify full replay from opening snapshot matches final stored state.
     let replayed: GameState = opening.state;
@@ -171,35 +169,38 @@ describe("AI turns, deadlines, alarms, and push delivery with the real Westbound
       expect.arrayContaining([expect.objectContaining({ type: "turnEnded", actionsUsed: 0 })]),
     );
 
-    // Guest submits turns 2 and 3 (round 1 slot 1, round 2 slot 0)
+    // Guest submits turn 2 (round 1 slot 1); round 2 opens with seat 0 again
     await result(await submit(game, guest, 2, []));
-    await result(await submit(game, guest, 3, []));
 
-    // Second consecutive miss on turn 4 switches seat 0 to AI and runs AI turn 5 immediately!
+    // Second consecutive miss on turn 3 switches seat 0 to AI
     await vi.waitFor(
       async () => {
         expect(await view(game, host)).toMatchObject({
-          expectedTurn: 6,
+          expectedTurn: 4,
           currentSeat: 1,
           seats: [{ userId: host.id, kind: "ai", status: "dropped", missedTurns: 2 }, {}],
         });
       },
       { timeout: 6_500 },
     );
-    expect((await events(game, host, 3)).turns.map(({ kind }) => kind)).toEqual(["timeout", "ai"]);
+    expect((await events(game, host, 2)).turns.map(({ kind }) => kind)).toEqual(["timeout"]);
 
-    // Queue reclaim for seat 0; after guest plays turns 6 & 7, seat 0 is restored to human on turn 8
+    // The guest's turn 4 hands off to the AI-held seat 0, which plays turn 5 immediately
+    await result(await submit(game, guest, 4, []));
+    expect(await view(game, host)).toMatchObject({ expectedTurn: 6, currentSeat: 1 });
+    expect((await events(game, host, 4)).turns.map(({ kind }) => kind)).toEqual(["ai"]);
+
+    // Queue reclaim for seat 0; after guest plays turn 6, seat 0 is restored to human on turn 7
     expect(await result(await request(gamePath(game, "/reclaim"), host, "POST"))).toMatchObject({
       game: { seats: [{ kind: "ai", reclaimPending: true }, {}] },
     });
     await result(await submit(game, guest, 6, []));
-    await result(await submit(game, guest, 7, []));
     expect(await view(game, host)).toMatchObject({
-      expectedTurn: 8,
+      expectedTurn: 7,
       currentSeat: 0,
       seats: [{ kind: "human", status: "active", missedTurns: 0, reclaimPending: false }, {}],
     });
-    await result(await submit(game, host, 8, []));
+    await result(await submit(game, host, 7, []));
     expect(
       (await directory.deliveries()).filter(({ message }) => message.gameId === game.id),
     ).toHaveLength(2);

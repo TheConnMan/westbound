@@ -1,75 +1,75 @@
 # Westbound Balance Baseline
 
 Generated with `npm run simulate -- --games 3000 --seed 1869`.
-Games: 3000 (2–6 seats, mixed easy/standard levels) | Seed: 1869 | Turns: 192000 | Wall time: 60.12s
+Games: 3000 (2–6 seats, mixed easy/standard levels) | Seed: 1869 | Turns: 192000 | Wall time: 50.87s
 Verification: 0 rejected turns, 0 ledger/score arithmetic errors, 0 replay divergences (3000/3000 full replays matched).
 ## Bot Timing & Level Strength
-- easy: 96000 turns, avg 0.951 ms, p95 3.630 ms, max 75.43 ms
-- standard: 96000 turns, avg 2.594 ms, p95 5.951 ms, max 131.96 ms
-- mixed tables: standard win rate 37.3% (avg score 149.0) vs easy 12.7% (avg score 127.4)
-## Wins by Rotation Position (Seat Index)
+- easy: 96000 turns, avg 0.777 ms, p95 1.348 ms, max 123.62 ms
+- standard: 96000 turns, avg 2.144 ms, p95 4.869 ms, max 181.08 ms
+- mixed tables: standard win rate 35.4% (avg score 148.7) vs easy 14.6% (avg score 125.9)
+## Wins by Turn Position (Seat Index)
 | Seats | Games | Seat 0 | Seat 1 | Seat 2 | Seat 3 | Seat 4 | Seat 5 |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2 | 600 | 46.0% | 54.0% | — | — | — | — |
-| 3 | 600 | 38.8% | 31.5% | 29.8% | — | — | — |
-| 4 | 600 | 26.1% | 15.9% | 26.3% | 31.8% | — | — |
-| 5 | 600 | 28.9% | 19.2% | 13.3% | 18.2% | 20.5% | — |
-| 6 | 600 | 9.7% | 11.7% | 24.6% | 23.7% | 17.1% | 13.3% |
+| 2 | 600 | 52.4% | 47.6% | — | — | — | — |
+| 3 | 600 | 63.1% | 31.9% | 5.0% | — | — | — |
+| 4 | 600 | 69.3% | 23.3% | 6.8% | 0.7% | — | — |
+| 5 | 600 | 63.0% | 27.6% | 6.8% | 2.3% | 0.3% | — |
+| 6 | 600 | 53.3% | 29.7% | 12.7% | 3.5% | 0.9% | 0.0% |
 ## Wins by Home City
 | Home | Appearances | Win Rate | Expected (Fair) | Delta | Avg Score |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| omaha | 3000 | 33.8% | 29.0% | +4.8pp | 142.9 |
-| sacramento | 3000 | 27.6% | 29.0% | -1.4pp | 135.6 |
-| kansas_city | 2400 | 22.8% | 23.8% | -0.9pp | 137.3 |
-| los_angeles | 1800 | 17.8% | 20.6% | -2.7pp | 131.7 |
-| fort_worth | 1200 | 15.9% | 18.3% | -2.5pp | 132.1 |
-| portland | 600 | 16.3% | 16.7% | -0.3pp | 126.0 |
+| omaha | 3000 | 34.4% | 29.0% | +5.4pp | 142.6 |
+| sacramento | 3000 | 20.2% | 29.0% | -8.8pp | 136.0 |
+| kansas_city | 2400 | 27.6% | 23.8% | +3.8pp | 133.5 |
+| los_angeles | 1800 | 18.5% | 20.6% | -2.1pp | 131.1 |
+| fort_worth | 1200 | 24.9% | 18.3% | +6.5pp | 132.1 |
+| portland | 600 | 11.5% | 16.7% | -5.2pp | 126.5 |
 ## Route Competition
-- Total track builds: 118084 (39.4/game)
-- Contested builds (rival on same corridor or adjacent segment): 68679 (58.2%)
-  - Rival already on parallel lane: 40629 (34.4%)
-  - Rival already on adjacent segment: 66936 (56.7%)
-- Games with at least one contested build: 2830/3000 (94.3%)
+- Total track builds: 116919 (39.0/game)
+- Contested builds (rival on same corridor or adjacent segment): 67048 (57.3%)
+  - Rival already on parallel lane: 39792 (34.0%)
+  - Rival already on adjacent segment: 65268 (55.8%)
+- Games with at least one contested build: 2841/3000 (94.7%)
 ## Freight & Repeat Local Share
-- Total shipments: 127668 (42.6/game)
-- Local shipments: 33225 (26.0% of all shipments)
-- Repeat local shipments (2nd+ shipment of same local contract by a seat): 17954 (14.1% of all shipments, 54.0% of local)
-- Regional shipments: 94443 (74.0% of all shipments)
+- Total shipments: 127260 (42.4/game)
+- Local shipments: 33693 (26.5% of all shipments)
+- Repeat local shipments (2nd+ shipment of same local contract by a seat): 18422 (14.5% of all shipments, 54.7% of local)
+- Regional shipments: 93567 (73.5% of all shipments)
 ## Debt & Distress
-- Seats ever issuing a bond: 4873/12000 (40.6%), avg peak bonds: 0.49
-- Seats hitting arrears: 250/12000 (2.1%)
-- Seats hitting 6 bonds: 0/12000 (0.0%)
-- Distressed seats (ever arrears or 6 bonds): 250/12000 (2.1%); finished distressed: 0/12000 (0.0%)
-- Games with any distressed seat: 247/3000 (8.2%)
+- Seats ever issuing a bond: 4953/12000 (41.3%), avg peak bonds: 0.50
+- Seats hitting arrears: 274/12000 (2.3%)
+- Seats hitting 6 bonds: 1/12000 (0.0%)
+- Distressed seats (ever arrears or 6 bonds): 274/12000 (2.3%); finished distressed: 18/12000 (0.1%)
+- Games with any distressed seat: 266/3000 (8.9%)
 ## Score Spread
 | Seats | Avg Winner | Avg 2nd | Avg Last | Avg 1st–2nd | Avg 1st–Last |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2 | 173.9 | 131.6 | 131.6 | 42.4 | 42.4 |
-| 3 | 166.9 | 140.1 | 114.5 | 26.8 | 52.3 |
-| 4 | 170.1 | 145.6 | 106.9 | 24.5 | 63.2 |
-| 5 | 165.4 | 145.5 | 102.6 | 19.9 | 62.8 |
-| 6 | 167.1 | 148.2 | 96.8 | 18.9 | 70.3 |
-- Overall 1st–Last spread: median 57, p90 92 | All-seat score range: 21 to 259
+| 2 | 174.4 | 130.6 | 130.6 | 43.8 | 43.8 |
+| 3 | 184.5 | 137.6 | 95.7 | 46.9 | 88.8 |
+| 4 | 194.6 | 149.7 | 88.2 | 44.8 | 106.4 |
+| 5 | 200.0 | 156.8 | 81.1 | 43.2 | 118.9 |
+| 6 | 201.4 | 166.1 | 76.1 | 35.3 | 125.2 |
+- Overall 1st–Last spread: median 97, p90 151 | All-seat score range: -8 to 315
 ## Town & Track Growth per Round
-- Final tracks / seat by table size: 2p: 11.47, 3p: 11.91, 4p: 11.52, 5p: 10.53, 6p: 9.90 (4–6 seat avg: 10.54)
+- Final tracks / seat by table size: 2p: 11.45, 3p: 11.70, 4p: 11.39, 5p: 10.45, 6p: 9.84 (4–6 seat avg: 10.46)
 | Round | Avg Total Tracks | Tracks / Seat | Avg Owned Towns | Avg Town Levels | Town Levels / Seat |
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 0 | 5.0 | 1.25 | 4.0 | 7.6 | 1.90 |
-| 1 | 8.4 | 2.11 | 4.0 | 9.8 | 2.45 |
-| 2 | 11.9 | 2.99 | 4.5 | 10.7 | 2.67 |
-| 3 | 16.1 | 4.03 | 4.8 | 11.5 | 2.88 |
-| 4 | 19.1 | 4.77 | 5.0 | 12.4 | 3.10 |
-| 5 | 23.3 | 5.83 | 5.2 | 12.9 | 3.22 |
-| 6 | 26.6 | 6.65 | 5.6 | 13.5 | 3.38 |
-| 7 | 29.8 | 7.46 | 6.1 | 14.5 | 3.62 |
-| 8 | 31.6 | 7.90 | 6.2 | 14.9 | 3.73 |
-| 9 | 33.9 | 8.48 | 6.8 | 16.1 | 4.02 |
-| 10 | 35.9 | 8.97 | 7.4 | 17.4 | 4.34 |
-| 11 | 37.7 | 9.43 | 8.5 | 18.8 | 4.71 |
-| 12 | 38.3 | 9.57 | 8.5 | 18.9 | 4.74 |
-| 13 | 39.8 | 9.96 | 8.5 | 19.0 | 4.75 |
-| 14 | 41.7 | 10.42 | 8.5 | 19.0 | 4.75 |
-| 15 | 43.4 | 10.84 | 9.1 | 19.6 | 4.89 |
+| 1 | 8.4 | 2.10 | 4.0 | 9.8 | 2.45 |
+| 2 | 12.0 | 2.99 | 4.5 | 10.7 | 2.67 |
+| 3 | 16.1 | 4.03 | 4.8 | 11.6 | 2.89 |
+| 4 | 19.1 | 4.77 | 5.0 | 12.4 | 3.11 |
+| 5 | 23.3 | 5.83 | 5.2 | 12.9 | 3.23 |
+| 6 | 26.5 | 6.63 | 5.6 | 13.6 | 3.41 |
+| 7 | 29.6 | 7.40 | 6.2 | 14.6 | 3.66 |
+| 8 | 31.2 | 7.81 | 6.3 | 15.1 | 3.78 |
+| 9 | 33.5 | 8.38 | 6.9 | 16.3 | 4.08 |
+| 10 | 35.4 | 8.85 | 7.5 | 17.5 | 4.39 |
+| 11 | 37.2 | 9.29 | 8.5 | 19.0 | 4.74 |
+| 12 | 37.8 | 9.44 | 8.5 | 19.1 | 4.77 |
+| 13 | 39.3 | 9.82 | 8.5 | 19.1 | 4.78 |
+| 14 | 41.3 | 10.32 | 8.6 | 19.1 | 4.78 |
+| 15 | 43.0 | 10.74 | 9.2 | 19.7 | 4.93 |
 
 ## Tuning Changes
 
@@ -82,7 +82,8 @@ Verification: 0 rejected turns, 0 ledger/score arithmetic errors, 0 replay diver
 
 ## Balance Takeaways
 
-1. **All six home cities are within ±5pp of fair:** East–West dominance is eliminated; `omaha` (+4.8pp), `sacramento` (-1.4pp), `kansas_city` (-0.9pp), `los_angeles` (-2.7pp), `fort_worth` (-2.5pp), and `portland` (-0.3pp) are all competitive.
+1. **All six home cities were within ±5pp of fair under the rotating lead (before `westbound-v2`):** East–West dominance is eliminated; `omaha` (+4.8pp), `sacramento` (-1.4pp), `kansas_city` (-0.9pp), `los_angeles` (-2.7pp), `fort_worth` (-2.5pp), and `portland` (-0.3pp) are all competitive.
 2. **Sustained railroad expansion and contestation:** Lines grow every season through round 15, averaging 10.5 segments/seat in 4–6 seat games (6p just under 10).
 3. **Regional freight drives the economy:** Regional shipments represent 74.0% of deliveries while repeat local freight is down to 14.0%.
-4. **Watchlist for first human playtest:** (a) Watch whether exterior towns feel worth founding at `$1` with no Office rent. (b) Watch late-round turn order in 4-seat and 6-seat games—because shared regional contracts are high-value and once-per-round, going first in the final rounds (e.g. seat 3 in 4p/6p) gives first pick of round 15 contracts.
+4. **Strict alternation needs a fairness fix at 3 to 6 seats:** Seats now play in the same order every round (rules `westbound-v2`) so nobody takes two turns in a row. Two-seat games stay fair (52.4% / 47.6%), but at 3 to 6 seats seat 0 wins 53% to 69% and the last seat almost never wins, because seat 0 sees every round's fresh regional contracts first. The home-city figures above are skewed by the same effect. The earlier rotating lead had a smaller spread (seat wins 9.7% to 38.8%).
+5. **Watchlist for first human playtest:** Watch whether exterior towns feel worth founding at `$1` with no Office rent.

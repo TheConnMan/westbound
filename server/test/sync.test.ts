@@ -101,11 +101,11 @@ describe("Game persistence and sync with the real Westbound engine", () => {
       code: "stale_turn",
     });
 
-    // Guest takes turn 2 -> round 2 opens with seat 1 rotating to start!
+    // Guest takes turn 2 -> round 2 opens with seat 0 again; seats strictly alternate.
     const roundTwo = await result<{ game: View }>(await submit(game, guest, 2, [{ type: "issueBond" }]));
     expect(roundTwo.game).toMatchObject({
       expectedTurn: 3,
-      currentSeat: 1,
+      currentSeat: 0,
       round: 2,
     });
     expect(roundTwo.game.state?.round).toBe(1);
@@ -196,9 +196,9 @@ describe("Game persistence and sync with the real Westbound engine", () => {
         ),
       )
     ).game;
-    // Seat 2 (AI) ran immediately after guest's turn, opening round 2 (starting at seat 1: guest)
+    // Seat 2 (AI) ran immediately after guest's turn, opening round 2 (starting at seat 0: host)
     expect(current.round).toBe(2);
-    expect(current.currentSeat).toBe(1);
+    expect(current.currentSeat).toBe(0);
 
     // Client records events up to a mid-game cursor before disconnecting
     const beforeDisconnect = await events(game, host, 0);
@@ -208,17 +208,7 @@ describe("Game persistence and sync with the real Westbound engine", () => {
     // Evict Durable Object from memory to simulate cold reconnect
     await evictDurableObject((env as TestEnv).GAMES.getByName(game.id));
 
-    // Play another full round after eviction (guest -> AI seat 2 -> host)
-    const guestView2 = await view(game, guest);
-    const guestAction2 = guestView2.legalActions!.find((a) => a.type === "develop");
-    current = (
-      await result<{ game: View }>(
-        await submit(game, guest, guestView2.expectedTurn!, guestAction2 ? [guestAction2] : []),
-      )
-    ).game;
-    // AI seat 2 ran immediately after guest -> now it's host's turn (seat 0)
-    expect(current.currentSeat).toBe(0);
-
+    // Play another full round after eviction (host -> guest -> AI seat 2)
     const hostView2 = await view(game, host);
     const hostAction2 = hostView2.legalActions!.find((a) => a.type === "develop");
     current = (
@@ -226,6 +216,17 @@ describe("Game persistence and sync with the real Westbound engine", () => {
         await submit(game, host, hostView2.expectedTurn!, hostAction2 ? [hostAction2] : []),
       )
     ).game;
+    expect(current.currentSeat).toBe(1);
+
+    const guestView2 = await view(game, guest);
+    const guestAction2 = guestView2.legalActions!.find((a) => a.type === "develop");
+    current = (
+      await result<{ game: View }>(
+        await submit(game, guest, guestView2.expectedTurn!, guestAction2 ? [guestAction2] : []),
+      )
+    ).game;
+    // AI seat 2 ran immediately after guest -> round 3 opens with the host (seat 0)
+    expect(current.currentSeat).toBe(0);
 
     // Fetch incremental events since reconnect cursor via both /events and /poll
     const afterReconnect = await events(game, host, reconnectCursor);
@@ -264,6 +265,7 @@ describe("Game persistence and sync with the real Westbound engine", () => {
     const owner = await register("sync_seed_owner", "192.0.2.22");
     const { game } = await create(owner, 2, [{ seat: 1, level: "easy" }], "Seeded match");
     await result(await submit(game, owner, 1, [{ type: "issueBond" }]));
+    await result(await submit(game, owner, 3, []));
     const log = await events(game, owner, 0);
     expect(log.turns.length).toBeGreaterThanOrEqual(3);
     const [s1, s2, s3] = log.turns.map((turn) => turn.seed);

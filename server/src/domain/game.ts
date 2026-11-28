@@ -143,8 +143,8 @@ export function roundOf(match: Match): number {
 
 export function currentSeat(match: Match): Seat | null {
   if (match.status !== "active") return null;
-  const offset = (match.turn - 1) % match.seats.length;
-  return match.seats[(roundOf(match) - 1 + offset) % match.seats.length];
+  // Seats strictly alternate in seat order every round, matching the engine's active seat.
+  return match.seats[(match.turn - 1) % match.seats.length];
 }
 
 function finishGame(match: Match, rules: GameRules): void {
