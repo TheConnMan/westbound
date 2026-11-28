@@ -139,3 +139,5 @@ export {
 } from "./engine.ts";
 
 export { botTurn, evaluateState, type BotLevel } from "./bots/index.ts";
+
+export { DOLLARS_PER_UNIT, formatMoney, toDollars } from "./money.ts";
