@@ -1,0 +1,16 @@
+{
+  "name": "westbound-client",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "serve": "node mock/serve.mjs",
+    "capture": "node mock/capture.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "playwright-core": "1.56.1"
+  }
+}
