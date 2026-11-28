@@ -56,6 +56,16 @@ const CHAPTER_YEAR_SET: ReadonlySet<number> = new Set(CHAPTER_YEARS);
 const HISTORY_CARD_SET: ReadonlySet<string> = new Set(HISTORY_CARD_IDS);
 const LEDGER_REASON_SET: ReadonlySet<string> = new Set(LEDGER_REASONS);
 
+// Untrusted JSON can carry objects whose toString is not callable, so never coerce with String() in messages.
+function describe(value: unknown): string {
+  if (typeof value === "string") return value;
+  try {
+    return JSON.stringify(value) ?? typeof value;
+  } catch {
+    return typeof value;
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -168,7 +178,7 @@ export function validateAction(raw: unknown): Action {
       }
       for (const edgeId of raw.edgePath) {
         if (!isEdgeId(edgeId)) {
-          throw new RuleError("BAD_ACTION", `Unknown edgeId in MoveAction.edgePath: ${String(edgeId)}`);
+          throw new RuleError("BAD_ACTION", `Unknown edgeId in MoveAction.edgePath: ${describe(edgeId)}`);
         }
       }
       const edgePath: [EdgeId] | [EdgeId, EdgeId] =
@@ -183,24 +193,24 @@ export function validateAction(raw: unknown): Action {
         throw new RuleError("BAD_ACTION", "BuildAction.crewId must be 0 or 1");
       }
       if (!isEdgeId(raw.edgeId)) {
-        throw new RuleError("BAD_ACTION", `Unknown edgeId in BuildAction: ${String(raw.edgeId)}`);
+        throw new RuleError("BAD_ACTION", `Unknown edgeId in BuildAction: ${describe(raw.edgeId)}`);
       }
       return { type: "build", crewId: raw.crewId, edgeId: raw.edgeId };
     }
     case "develop": {
       assertExactKeys(raw, ["type", "townId", "improvement"], "DevelopAction");
       if (!isCityId(raw.townId)) {
-        throw new RuleError("BAD_ACTION", `Unknown city townId in DevelopAction: ${String(raw.townId)}`);
+        throw new RuleError("BAD_ACTION", `Unknown city townId in DevelopAction: ${describe(raw.townId)}`);
       }
       if (!isImprovement(raw.improvement)) {
-        throw new RuleError("BAD_ACTION", `Invalid improvement in DevelopAction: ${String(raw.improvement)}`);
+        throw new RuleError("BAD_ACTION", `Invalid improvement in DevelopAction: ${describe(raw.improvement)}`);
       }
       return { type: "develop", townId: raw.townId, improvement: raw.improvement };
     }
     case "ship": {
       assertExactKeys(raw, ["type", "contractId"], "ShipAction");
       if (!isContractId(raw.contractId)) {
-        throw new RuleError("BAD_ACTION", `Invalid contractId in ShipAction: ${String(raw.contractId)}`);
+        throw new RuleError("BAD_ACTION", `Invalid contractId in ShipAction: ${describe(raw.contractId)}`);
       }
       return { type: "ship", contractId: raw.contractId };
     }
@@ -213,7 +223,7 @@ export function validateAction(raw: unknown): Action {
       return { type: "repayBond" };
     }
     default:
-      throw new RuleError("BAD_ACTION", `Unknown action type: ${String(type)}`);
+      throw new RuleError("BAD_ACTION", `Unknown action type: ${describe(type)}`);
   }
 }
 
@@ -336,7 +346,7 @@ export function validateEvent(raw: unknown): GameEvent {
       }
       const edgeIds: EdgeId[] = [];
       for (const e of raw.edgeIds) {
-        if (!isEdgeId(e)) throw new RuleError("BAD_ACTION", `Invalid edgeId in crewMoved: ${String(e)}`);
+        if (!isEdgeId(e)) throw new RuleError("BAD_ACTION", `Invalid edgeId in crewMoved: ${describe(e)}`);
         edgeIds.push(e);
       }
       if (!isNodeId(raw.fromNodeId) || !isNodeId(raw.toNodeId)) {
@@ -412,7 +422,7 @@ export function validateEvent(raw: unknown): GameEvent {
       }
       const edgeIds: EdgeId[] = [];
       for (const e of raw.edgeIds) {
-        if (!isEdgeId(e)) throw new RuleError("BAD_ACTION", `Invalid edgeId in shipmentDelivered: ${String(e)}`);
+        if (!isEdgeId(e)) throw new RuleError("BAD_ACTION", `Invalid edgeId in shipmentDelivered: ${describe(e)}`);
         edgeIds.push(e);
       }
       if (!isInt(raw.payout) || raw.payout < 0) {
@@ -460,7 +470,7 @@ export function validateEvent(raw: unknown): GameEvent {
         throw new RuleError("BAD_ACTION", "Zero-change ledgerChanged events must be omitted");
       }
       if (!isLedgerReason(raw.reason)) {
-        throw new RuleError("BAD_ACTION", `Invalid ledgerChanged.reason: ${String(raw.reason)}`);
+        throw new RuleError("BAD_ACTION", `Invalid ledgerChanged.reason: ${describe(raw.reason)}`);
       }
       return {
         ...base,
@@ -507,7 +517,7 @@ export function validateEvent(raw: unknown): GameEvent {
       }
       const contractIds: string[] = [];
       for (const cid of raw.contractIds) {
-        if (!isContractId(cid)) throw new RuleError("BAD_ACTION", `Invalid contractId: ${String(cid)}`);
+        if (!isContractId(cid)) throw new RuleError("BAD_ACTION", `Invalid contractId: ${describe(cid)}`);
         contractIds.push(cid);
       }
       if (!Array.isArray(raw.closedEdgeIds)) {
@@ -515,7 +525,7 @@ export function validateEvent(raw: unknown): GameEvent {
       }
       const closedEdgeIds: EdgeId[] = [];
       for (const eid of raw.closedEdgeIds) {
-        if (!isEdgeId(eid)) throw new RuleError("BAD_ACTION", `Invalid closedEdgeId: ${String(eid)}`);
+        if (!isEdgeId(eid)) throw new RuleError("BAD_ACTION", `Invalid closedEdgeId: ${describe(eid)}`);
         closedEdgeIds.push(eid);
       }
       if (!Array.isArray(raw.historyCardIds)) {
@@ -523,7 +533,7 @@ export function validateEvent(raw: unknown): GameEvent {
       }
       const historyCardIds: HistoryCardId[] = [];
       for (const hid of raw.historyCardIds) {
-        if (!isHistoryCardId(hid)) throw new RuleError("BAD_ACTION", `Invalid historyCardId: ${String(hid)}`);
+        if (!isHistoryCardId(hid)) throw new RuleError("BAD_ACTION", `Invalid historyCardId: ${describe(hid)}`);
         historyCardIds.push(hid);
       }
       return {
@@ -554,7 +564,7 @@ export function validateEvent(raw: unknown): GameEvent {
       return { ...base, type: "gameEnded", standings };
     }
     default:
-      throw new RuleError("BAD_ACTION", `Unknown event type: ${String(raw.type)}`);
+      throw new RuleError("BAD_ACTION", `Unknown event type: ${describe(raw.type)}`);
   }
 }
 
@@ -720,7 +730,7 @@ export function validateSnapshot(
       prevRegional = entry.templateIndex;
     }
     if (entry.id !== `${raw.round}~${entry.templateIndex}`) {
-      throw new RuleError("BAD_ACTION", `Contract ID ${String(entry.id)} does not match round/templateIndex`);
+      throw new RuleError("BAD_ACTION", `Contract ID ${describe(entry.id)} does not match round/templateIndex`);
     }
     if (typeof entry.fulfilled !== "boolean") {
       throw new RuleError("BAD_ACTION", `Contract ${i} fulfilled must be boolean`);
