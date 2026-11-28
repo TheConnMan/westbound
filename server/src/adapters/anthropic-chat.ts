@@ -38,7 +38,8 @@ export class AnthropicChatClient implements ChatCompletionClient {
     try {
       response = await this.fetchImpl(this.endpoint, {
         method: "POST",
-        redirect: "error",
+        // workerd rejects redirect: "error"; a manual 3xx is not ok and is treated as a failure below.
+        redirect: "manual",
         signal: AbortSignal.timeout(this.timeoutMs),
         headers: {
           "content-type": "application/json",
@@ -52,8 +53,9 @@ export class AnthropicChatClient implements ChatCompletionClient {
           messages: [{ role: "user", content: prompt.user }],
         }),
       });
-    } catch {
-      console.warn("Westbound chat model request failed");
+    } catch (error) {
+      // Only the error class: messages can echo request details.
+      console.warn(`Westbound chat model request failed: ${error instanceof Error ? error.name : "unknown"}`);
       return null;
     }
 

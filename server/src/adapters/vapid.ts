@@ -20,7 +20,8 @@ export class VapidNotifier implements Notifier {
       }),
       options: { ttl, urgency: "normal" },
     }, subscription, this.keys);
-    const response = await fetch(subscription.endpoint, { ...payload, redirect: "error", signal: AbortSignal.timeout(5000) });
+    // workerd rejects redirect: "error"; a manual 3xx is not ok and fails below.
+    const response = await fetch(subscription.endpoint, { ...payload, redirect: "manual", signal: AbortSignal.timeout(5000) });
     try {
       if (response.status === 404 || response.status === 410) return "expired";
       if (!response.ok) throw new Error(`Push service returned ${response.status}`);
