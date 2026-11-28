@@ -15,8 +15,10 @@ import {
   isNodeId,
   isRegionId,
   legalActions,
+  previewTurn,
   score,
   validateAction,
+  validateActions,
   validateEvent,
   validateSnapshot,
   validateTurnSubmission,
@@ -325,5 +327,19 @@ describe("Package 1: engine and sync contracts", () => {
     const fromOriginal = applyTurn(state, seat, nextAction, 9999);
     const fromRestored = applyTurn(restored, seat, nextAction, 9999);
     assert.deepEqual(fromRestored, fromOriginal);
+  });
+});
+
+describe("untrusted action JSON", () => {
+  it("rejects values whose toString is not callable with BAD_ACTION, not a TypeError", () => {
+    const state = createGame({ seatCount: 2 }, 1);
+    const hostile = JSON.parse('[{"type":{"toString":null}}]');
+    for (const run of [
+      () => applyTurn(state, 0, hostile, 1),
+      () => previewTurn(state, 0, hostile),
+      () => validateActions(hostile),
+    ]) {
+      assert.throws(run, (err: unknown) => err instanceof RuleError && err.code === "BAD_ACTION");
+    }
   });
 });
