@@ -31,6 +31,7 @@ export interface Match {
   timing: Timing;
   revision: number;
   lastActivity: number;
+  createdAt: number;
 }
 
 export type SeedProvider = (turn: number) => number;
@@ -81,7 +82,7 @@ export function createLobby(options: Pick<Match, "id" | "title" | "hostId" | "se
   });
   return {
     ...options, seats, status: "waiting", state: null, scores: null, turn: 0,
-    deadline: null, reminded: false, notice: null, revision: 0, lastActivity: now,
+    deadline: null, reminded: false, notice: null, revision: 0, lastActivity: now, createdAt: now,
   };
 }
 

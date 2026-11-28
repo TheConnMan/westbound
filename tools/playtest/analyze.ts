@@ -63,6 +63,8 @@ export interface TurnReport {
   aiChainMs: number | null;
   chainId: number | null;
   replayMs: number;
+  completedAt: number | null;
+  gapMs: number | null;
   narrative: string;
 }
 
@@ -234,6 +236,7 @@ export function replayAndAnalyze(
   opening: GameState,
   turns: ServerTurn[],
   timings: ReadonlyMap<number, TurnTiming>,
+  openedAt: number | null = null,
 ): Analysis {
   let state = jsonRoundTrip(opening);
   const lines: string[] = [];
@@ -262,6 +265,7 @@ export function replayAndAnalyze(
   let shipmentRegional = 0;
   let shipmentLocal = 0;
   const owners: Record<EdgeId, number | null> = { ...state.trackOwners };
+  let previousAt = openedAt;
 
   for (const turn of turns) {
     const started = performance.now();
@@ -273,6 +277,9 @@ export function replayAndAnalyze(
     }
     const timing = timings.get(turn.turn);
     const line = narrate(state, turn, result.events);
+    const completedAt = turn.completedAt;
+    const gapMs = completedAt !== null && previousAt !== null ? completedAt - previousAt : null;
+    if (completedAt !== null) previousAt = completedAt;
     lines.push(line);
     reports.push({
       turn: turn.turn,
@@ -285,6 +292,8 @@ export function replayAndAnalyze(
       aiChainMs: timing?.aiChainMs ?? null,
       chainId: timing?.chainId ?? null,
       replayMs,
+      completedAt,
+      gapMs,
       narrative: line,
     });
 

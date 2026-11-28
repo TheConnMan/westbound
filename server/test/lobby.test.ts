@@ -236,6 +236,7 @@ describe("Directory and lobby", () => {
       timing: { turnMs: 2200, reminderLeadMs: 500, maxMisses: 2 },
       revision: 1,
       lastActivity: Date.now(),
+      createdAt: Date.now(),
     };
     await runInDurableObject(games.getByName(legacyId), (_instance, state) => {
       state.storage.transactionSync(() => {

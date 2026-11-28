@@ -1,10 +1,10 @@
 import { AiChatResponder, directoryChatBudget } from "./adapters/ai-chat";
 import { AnthropicChatClient } from "./adapters/anthropic-chat";
 import { directory, type Env } from "./adapters/contracts";
-import { randomToken, sha256 } from "./adapters/crypto";
-import { DirectoryObject, sessionToken } from "./adapters/directory";
+import { randomToken, sha256, tokensMatch } from "./adapters/crypto";
+import { DirectoryObject, requestClientIp, sessionToken } from "./adapters/directory";
 import { GameObject } from "./adapters/game-object";
-import { ApiError, assertSameOrigin, handle, json, notFound, readBoundedBody } from "./adapters/http";
+import { ApiError, assertSameOrigin, cursor, handle, json, notFound, readBoundedBody } from "./adapters/http";
 import { noopChatResponder } from "./adapters/noop-chat";
 import { VapidNotifier } from "./adapters/vapid";
 import { westboundRules } from "./adapters/westbound-rules";
@@ -91,11 +91,57 @@ async function issueInvite(request: Request, env: Env, id: string, user: string 
   return json({ ...body, inviteUrl }, response.status);
 }
 
+const ADMIN_EVENTS = /^\/api\/admin\/games\/([a-f0-9-]{36})\/events$/;
+const ADMIN_SNAPSHOT = /^\/api\/admin\/games\/([a-f0-9-]{36})\/snapshot$/;
+
+function adminSecret(env: Env): string | null {
+  const value = env.ADMIN_TOKEN?.trim() ?? "";
+  return value.length > 0 ? value : null;
+}
+
+function presentedBearer(request: Request): string {
+  const header = request.headers.get("Authorization");
+  if (!header) return "";
+  return /^Bearer\s+(\S+)\s*$/i.exec(header)?.[1] ?? "";
+}
+
+function isAdminPath(pathname: string): boolean {
+  return pathname === "/api/admin" || pathname.startsWith("/api/admin/");
+}
+
+async function forwardAdmin(request: Request, env: Env, id: string, target: "/events" | "/snapshot") {
+  const url = new URL(request.url);
+  url.pathname = target;
+  const headers = new Headers();
+  headers.set("X-Westbound-Game", id);
+  headers.set("X-Westbound-Admin", "1");
+  return env.GAMES.getByName(id).fetch(new Request(url, { method: "GET", headers }));
+}
+
+async function admin(request: Request, env: Env): Promise<Response> {
+  const secret = adminSecret(env);
+  if (!secret) return notFound();
+  const limit = await directory(env).allowAdminRequest(requestClientIp(request, env.CLIENT_IP_HEADER));
+  if (!limit.ok) throw new ApiError(limit.status, limit.code, limit.error);
+  if (!await tokensMatch(presentedBearer(request), secret)) return notFound();
+  const url = new URL(request.url);
+  if (request.method !== "GET") return notFound();
+  if (url.pathname === "/api/admin/games") {
+    return json(await directory(env).listAdminGames(cursor(url.searchParams.get("since"), "since")));
+  }
+  const events = ADMIN_EVENTS.exec(url.pathname);
+  if (events?.[1]) return forwardAdmin(request, env, events[1], "/events");
+  const snapshot = ADMIN_SNAPSHOT.exec(url.pathname);
+  if (snapshot?.[1]) return forwardAdmin(request, env, snapshot[1], "/snapshot");
+  return notFound();
+}
+
 async function route(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
   const { method } = request;
   const key = `${method} ${pathname}`;
   if (key === "GET /api/health") return json({ ok: true });
+  if (isAdminPath(pathname)) return admin(request, env);
   if ((method !== "GET" && method !== "HEAD") || pathname.startsWith("/ws/")) {
     assertSameOrigin(request, env.PUBLIC_ORIGIN);
   }
