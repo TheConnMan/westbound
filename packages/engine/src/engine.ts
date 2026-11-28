@@ -50,7 +50,7 @@ export interface BuildPrice {
 }
 
 export const IMPROVEMENT_COST: Readonly<Record<Improvement, number>> = {
-  office: 2,
+  office: 1,
   depot: 3,
   grain_elevator: 3,
   freight_yard: 3,

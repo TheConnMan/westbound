@@ -401,7 +401,7 @@ describe("Package 3: rules engine", () => {
     base.towns["denver"] = null;
     base.towns["pueblo"] = null;
 
-    // Branch 1: Denver -> office ($2) -> depot ($3) -> grain_elevator ($3)
+    // Branch 1: Denver -> office ($1) -> depot ($3) -> grain_elevator ($3)
     const t1 = applyTurn(
       base,
       0,
@@ -412,7 +412,7 @@ describe("Package 3: rules engine", () => {
       1,
     );
     assert.equal(t1.state.towns["denver"]?.improvement, "depot");
-    assert.equal(t1.state.seats[0]!.cash, 25);
+    assert.equal(t1.state.seats[0]!.cash, 26);
     assert.equal(t1.events[0]!.type, "townDeveloped");
     if (t1.events[0]!.type === "townDeveloped") {
       assert.equal(t1.events[0]!.previousImprovement, null);
