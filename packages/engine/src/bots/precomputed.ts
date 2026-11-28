@@ -13,6 +13,7 @@ import {
   type EdgeId,
   type NodeId,
 } from "../map-data.ts";
+import { getBuildPrice } from "../engine.ts";
 
 export interface ContractCorridorPath {
   readonly edgeIds: readonly EdgeId[];
@@ -147,7 +148,7 @@ function findCandidatePaths(origin: CityId, destination: CityId, maxPaths: numbe
       if (edge.lane !== 1) continue;
       const nextNode = edge.endpoints[0] === current.node ? edge.endpoints[1] : edge.endpoints[0];
       if (current.visited.has(nextNode)) continue;
-      const edgeCost = edge.baseCost + (edge.bridge ? 2 : 0) + (edge.rightOfWay !== null ? 2 : 0);
+      const edgeCost = getBuildPrice(edge.id, "summer").totalCost;
       const nextVisited = new Set(current.visited);
       nextVisited.add(nextNode);
       queue.push({

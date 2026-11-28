@@ -49,19 +49,32 @@ export interface BuildPrice {
   totalCost: number;
 }
 
-const IMPROVEMENT_COST: Readonly<Record<Improvement, number>> = {
+export const IMPROVEMENT_COST: Readonly<Record<Improvement, number>> = {
   office: 2,
   depot: 3,
-  grain_elevator: 4,
-  freight_yard: 4,
+  grain_elevator: 3,
+  freight_yard: 3,
 };
 
-const IMPROVEMENT_LEVEL: Readonly<Record<Improvement, number>> = {
+export const IMPROVEMENT_LEVEL: Readonly<Record<Improvement, number>> = {
   office: 1,
   depot: 2,
   grain_elevator: 3,
   freight_yard: 3,
 };
+
+export const IMPROVEMENT_RENT: Readonly<Record<Improvement, number>> = {
+  office: 0,
+  depot: 1,
+  grain_elevator: 1,
+  freight_yard: 1,
+};
+
+export const UPGRADE_SHIPMENT_BONUS = 2;
+
+export function getBondInterest(bonds: number): number {
+  return bonds;
+}
 
 function assertSeed(seed: unknown): number {
   if (typeof seed !== "number" || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
@@ -85,7 +98,7 @@ export function isEdgeOpen(edgeId: EdgeId, season: Season): boolean {
 
 export function getBuildPrice(edgeId: EdgeId, season: Season): BuildPrice {
   const edge = EDGE_BY_ID[edgeId];
-  const bridgeCost = edge.bridge ? (season === "spring" ? 4 : 2) : 0;
+  const bridgeCost = edge.bridge ? (season === "spring" ? 3 : 1) : 0;
   const constructionCost = edge.baseCost + bridgeCost;
   const rightOfWayFee = edge.rightOfWay !== null ? 2 : 0;
   return {
@@ -128,13 +141,13 @@ function computeTurnOpenRent(state: GameState, seat: number): number {
     if (town === null || town.owner !== seat) continue;
     const isHome = cityId === seatState.homeCityId;
     if (isHome || hasOpenOwnedIncidentEdge(state, seat, cityId)) {
-      total += town.improvement === "office" ? 1 : 2;
+      total += IMPROVEMENT_RENT[town.improvement];
     }
   }
   return total;
 }
 
-function drawRoundContracts(round: number, rng: XorShift32): RoundContractState[] {
+function drawRoundContracts(round: number, season: Season, rng: XorShift32): RoundContractState[] {
   const regionalIndices: number[] = [];
   for (let i = LOCAL_CONTRACT_COUNT; i < CONTRACT_TEMPLATES.length; i++) {
     regionalIndices.push(i);
@@ -145,12 +158,14 @@ function drawRoundContracts(round: number, rng: XorShift32): RoundContractState[
     .sort((a, b) => a - b);
 
   const contracts: RoundContractState[] = [];
-  for (let i = 0; i < LOCAL_CONTRACT_COUNT; i++) {
-    contracts.push({
-      id: `${round}~${i}`,
-      templateIndex: i,
-      fulfilled: false,
-    });
+  if (season === "spring") {
+    for (let i = 0; i < LOCAL_CONTRACT_COUNT; i++) {
+      contracts.push({
+        id: `${round}~${i}`,
+        templateIndex: i,
+        fulfilled: false,
+      });
+    }
   }
   for (const templateIndex of selectedRegional) {
     contracts.push({
@@ -219,7 +234,8 @@ export function createGame(config: GameConfig, seed: number): GameState {
   // Setup uses the RNG stream for start assignment, then opening contracts.
   const assignedPairs = START_PAIRS.slice(0, seatCount);
   rng.shuffle(assignedPairs);
-  const openingContracts = drawRoundContracts(0, rng);
+  const openingCal = ROUND_CALENDAR[0]!;
+  const openingContracts = drawRoundContracts(0, openingCal.season, rng);
 
   const trackOwners = {} as Record<EdgeId, number | null>;
   for (const edgeId of EDGE_IDS) {
@@ -245,7 +261,6 @@ export function createGame(config: GameConfig, seed: number): GameState {
     });
   }
 
-  const openingCal = ROUND_CALENDAR[0]!;
   const state: GameState = {
     rulesVersion: RULES_VERSION,
     seatCount,
@@ -287,7 +302,7 @@ function computeAdjustedPayout(state: GameState, seat: number, templateIndex: nu
     (originTown !== null && originTown.owner === seat && originTown.improvement === requiredUpgrade) ||
     (destTown !== null && destTown.owner === seat && destTown.improvement === requiredUpgrade);
   if (hasUpgrade) {
-    payout += 1;
+    payout += UPGRADE_SHIPMENT_BONUS;
   }
 
   return Math.max(0, payout);
@@ -886,7 +901,7 @@ export function applyTurn(
     working.historyCardIds = [...cal.historyCardIds];
 
     const rng = new XorShift32(validSeed);
-    working.contracts = drawRoundContracts(working.round, rng);
+    working.contracts = drawRoundContracts(working.round, working.season, rng);
 
     emit({
       type: "roundOpened",
@@ -918,7 +933,7 @@ export function applyTurn(
 
   // Next-seat bond interest & arrears
   const nextSeatState = working.seats[nextSeat]!;
-  const newInterest = Math.ceil(nextSeatState.bonds / 2);
+  const newInterest = getBondInterest(nextSeatState.bonds);
   const totalDue = nextSeatState.arrears + newInterest;
   const paid = Math.min(nextSeatState.cash, totalDue);
   const nextArrears = totalDue - paid;

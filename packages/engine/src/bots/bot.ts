@@ -201,7 +201,7 @@ function standardBotTurn(state: GameState, seat: number, rng: XorShift32): Actio
     state,
     seat,
     firstLegal,
-    roundsLeft > 0 ? 3 : 1,
+    roundsLeft > 0 ? 2 : 1,
     true,
   );
 
@@ -210,6 +210,8 @@ function standardBotTurn(state: GameState, seat: number, rng: XorShift32): Actio
 
   const depth1: Depth1Entry[] = [];
   let bondEntry: Depth1Entry | null = null;
+  let repayEntry: Depth1Entry | null = null;
+  let bestBuildEntry: Depth1Entry | null = null;
   let bestMoveEntry: Depth1Entry | null = null;
   let bestShipEntry: Depth1Entry | null = null;
 
@@ -226,6 +228,12 @@ function standardBotTurn(state: GameState, seat: number, rng: XorShift32): Actio
 
     if (action.type === "issueBond") {
       bondEntry = entry;
+    } else if (action.type === "repayBond") {
+      repayEntry = entry;
+    } else if (action.type === "build") {
+      if (bestBuildEntry === null || score > bestBuildEntry.score) {
+        bestBuildEntry = entry;
+      }
     } else if (action.type === "move") {
       if (bestMoveEntry === null || score > bestMoveEntry.score) {
         bestMoveEntry = entry;
@@ -238,7 +246,7 @@ function standardBotTurn(state: GameState, seat: number, rng: XorShift32): Actio
   }
 
   depth1.sort((a, b) => b.score - a.score);
-  const beamLimit = 5;
+  const beamLimit = 4;
   const beam: Depth1Entry[] = depth1.slice(0, beamLimit);
 
   const addToBeam = (entry: Depth1Entry | null): void => {
@@ -246,9 +254,11 @@ function standardBotTurn(state: GameState, seat: number, rng: XorShift32): Actio
       beam.push(entry);
     }
   };
-  if (seatState.cash < 11 && seatState.bonds < MAX_BONDS) {
+  if (seatState.cash < 10 && seatState.bonds < MAX_BONDS && roundsLeft > 0) {
     addToBeam(bondEntry);
   }
+  addToBeam(repayEntry);
+  addToBeam(bestBuildEntry);
   addToBeam(bestMoveEntry);
   addToBeam(bestShipEntry);
 

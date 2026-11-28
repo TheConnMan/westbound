@@ -12,7 +12,7 @@ export const RULES_VERSION = "westbound-v1";
 export const MIN_SEATS = 2;
 export const MAX_SEATS = 6;
 export const ACTION_BUDGET = 2;
-export const STARTING_CASH = 20;
+export const STARTING_CASH = 5;
 export const MAX_BONDS = 6;
 export const BOND_AMOUNT = 5;
 

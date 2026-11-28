@@ -125,59 +125,88 @@ export const EDGE_IDS = [
   "abilene~kansas_city#1",
   "abilene~kansas_city#2",
   "albuquerque~el_paso#1",
+  "albuquerque~el_paso#2",
   "albuquerque~santa_fe#1",
+  "albuquerque~santa_fe#2",
   "albuquerque~tucson#1",
+  "albuquerque~tucson#2",
   "bismarck~deadwood#1",
   "bismarck~north_platte#1",
+  "bismarck~north_platte#2",
   "boise~columbia_gorge#1",
+  "boise~columbia_gorge#2",
   "boise~helena#1",
+  "boise~helena#2",
   "boise~nevada_junction#1",
+  "boise~nevada_junction#2",
   "cajon_pass~los_angeles#1",
+  "cajon_pass~los_angeles#2",
   "cajon_pass~mojave_junction#1",
   "cheyenne~deadwood#1",
   "cheyenne~denver#1",
+  "cheyenne~denver#2",
   "cheyenne~north_platte#1",
   "cheyenne~north_platte#2",
   "cheyenne~sherman_summit#1",
   "colorado_junction~leadville#1",
   "colorado_junction~salt_lake_city#1",
+  "colorado_junction~salt_lake_city#2",
   "colorado_river_junction~mojave_junction#1",
+  "colorado_river_junction~mojave_junction#2",
   "colorado_river_junction~tucson#1",
+  "colorado_river_junction~tucson#2",
   "columbia_gorge~portland#1",
+  "columbia_gorge~portland#2",
   "columbia_gorge~spokane#1",
   "deadwood~helena#1",
   "denver~pueblo#1",
+  "denver~pueblo#2",
   "dodge_city~fort_worth#1",
   "dodge_city~fort_worth#2",
   "dodge_city~pueblo#1",
   "dodge_city~pueblo#2",
   "donner_pass~sacramento#1",
+  "donner_pass~sacramento#2",
   "donner_pass~virginia_city#1",
   "el_paso~fort_worth#1",
+  "el_paso~fort_worth#2",
   "el_paso~tucson#1",
+  "el_paso~tucson#2",
   "helena~marias_pass#1",
   "leadville~royal_gorge#1",
+  "leadville~royal_gorge#2",
   "los_angeles~san_diego#1",
   "los_angeles~san_diego#2",
   "marias_pass~spokane#1",
+  "marias_pass~spokane#2",
   "mojave_junction~tehachapi_pass#1",
   "nevada_junction~promontory_summit#1",
+  "nevada_junction~promontory_summit#2",
   "nevada_junction~virginia_city#1",
+  "nevada_junction~virginia_city#2",
   "north_platte~omaha#1",
   "north_platte~omaha#2",
   "ogden~promontory_summit#1",
   "ogden~salt_lake_city#1",
+  "ogden~salt_lake_city#2",
   "ogden~wyoming_junction#1",
+  "ogden~wyoming_junction#2",
   "portland~seattle#1",
+  "portland~seattle#2",
   "pueblo~raton_pass#1",
   "pueblo~royal_gorge#1",
   "raton_pass~santa_fe#1",
+  "raton_pass~santa_fe#2",
   "sacramento~san_francisco#1",
   "sacramento~san_francisco#2",
   "sacramento~tehachapi_pass#1",
+  "sacramento~tehachapi_pass#2",
   "salt_lake_city~south_pass#1",
+  "salt_lake_city~south_pass#2",
   "seattle~stampede_pass#1",
+  "seattle~stampede_pass#2",
   "sherman_summit~wyoming_junction#1",
+  "sherman_summit~wyoming_junction#2",
   "south_pass~wyoming_junction#1",
   "spokane~stampede_pass#1"
 ] as const;
@@ -211,7 +240,7 @@ export interface EdgeDef {
   readonly lanes: 1 | 2;
   readonly endpoints: readonly [NodeId, NodeId];
   readonly tier: 1 | 2 | 3;
-  readonly baseCost: 2 | 4 | 7;
+  readonly baseCost: number;
   readonly bridge: boolean;
   readonly winterClosed: boolean;
   readonly doubleTrack: boolean;
@@ -314,28 +343,28 @@ export const NODES: readonly NodeDef[] = [
     "name": "Abilene",
     "kind": "city",
     "regionId": "plains",
-    "value": 2
+    "value": 3
   },
   {
     "id": "albuquerque",
     "name": "Albuquerque",
     "kind": "city",
     "regionId": "southern_rockies",
-    "value": 2
+    "value": 4
   },
   {
     "id": "bismarck",
     "name": "Bismarck",
     "kind": "city",
     "regionId": "northern_rockies",
-    "value": 2
+    "value": 3
   },
   {
     "id": "boise",
     "name": "Boise",
     "kind": "city",
     "regionId": "basin_and_desert",
-    "value": 2
+    "value": 4
   },
   {
     "id": "cajon_pass",
@@ -349,7 +378,7 @@ export const NODES: readonly NodeDef[] = [
     "name": "Cheyenne",
     "kind": "city",
     "regionId": "northern_rockies",
-    "value": 2
+    "value": 4
   },
   {
     "id": "colorado_junction",
@@ -377,21 +406,21 @@ export const NODES: readonly NodeDef[] = [
     "name": "Deadwood",
     "kind": "city",
     "regionId": "northern_rockies",
-    "value": 1
+    "value": 3
   },
   {
     "id": "denver",
     "name": "Denver",
     "kind": "city",
     "regionId": "southern_rockies",
-    "value": 3
+    "value": 5
   },
   {
     "id": "dodge_city",
     "name": "Dodge City",
     "kind": "city",
     "regionId": "plains",
-    "value": 2
+    "value": 3
   },
   {
     "id": "donner_pass",
@@ -405,42 +434,42 @@ export const NODES: readonly NodeDef[] = [
     "name": "El Paso",
     "kind": "city",
     "regionId": "basin_and_desert",
-    "value": 2
+    "value": 4
   },
   {
     "id": "fort_worth",
     "name": "Fort Worth",
     "kind": "city",
     "regionId": "plains",
-    "value": 3
+    "value": 4
   },
   {
     "id": "helena",
     "name": "Helena",
     "kind": "city",
     "regionId": "northern_rockies",
-    "value": 2
+    "value": 4
   },
   {
     "id": "kansas_city",
     "name": "Kansas City",
     "kind": "city",
     "regionId": "plains",
-    "value": 4
+    "value": 5
   },
   {
     "id": "leadville",
     "name": "Leadville",
     "kind": "city",
     "regionId": "southern_rockies",
-    "value": 1
+    "value": 3
   },
   {
     "id": "los_angeles",
     "name": "Los Angeles",
     "kind": "city",
     "regionId": "pacific_southwest",
-    "value": 4
+    "value": 6
   },
   {
     "id": "marias_pass",
@@ -468,28 +497,28 @@ export const NODES: readonly NodeDef[] = [
     "name": "North Platte",
     "kind": "city",
     "regionId": "plains",
-    "value": 2
+    "value": 3
   },
   {
     "id": "ogden",
     "name": "Ogden",
     "kind": "city",
     "regionId": "basin_and_desert",
-    "value": 3
+    "value": 4
   },
   {
     "id": "omaha",
     "name": "Omaha",
     "kind": "city",
     "regionId": "plains",
-    "value": 4
+    "value": 5
   },
   {
     "id": "portland",
     "name": "Portland",
     "kind": "city",
     "regionId": "pacific_northwest",
-    "value": 3
+    "value": 4
   },
   {
     "id": "promontory_summit",
@@ -503,7 +532,7 @@ export const NODES: readonly NodeDef[] = [
     "name": "Pueblo",
     "kind": "city",
     "regionId": "southern_rockies",
-    "value": 2
+    "value": 4
   },
   {
     "id": "raton_pass",
@@ -524,42 +553,42 @@ export const NODES: readonly NodeDef[] = [
     "name": "Sacramento",
     "kind": "city",
     "regionId": "pacific_southwest",
-    "value": 3
+    "value": 4
   },
   {
     "id": "salt_lake_city",
     "name": "Salt Lake City",
     "kind": "city",
     "regionId": "basin_and_desert",
-    "value": 3
+    "value": 5
   },
   {
     "id": "san_diego",
     "name": "San Diego",
     "kind": "city",
     "regionId": "pacific_southwest",
-    "value": 1
+    "value": 4
   },
   {
     "id": "san_francisco",
     "name": "San Francisco",
     "kind": "city",
     "regionId": "pacific_southwest",
-    "value": 4
+    "value": 5
   },
   {
     "id": "santa_fe",
     "name": "Santa Fe",
     "kind": "city",
     "regionId": "southern_rockies",
-    "value": 2
+    "value": 3
   },
   {
     "id": "seattle",
     "name": "Seattle",
     "kind": "city",
     "regionId": "pacific_northwest",
-    "value": 3
+    "value": 4
   },
   {
     "id": "sherman_summit",
@@ -580,7 +609,7 @@ export const NODES: readonly NodeDef[] = [
     "name": "Spokane",
     "kind": "city",
     "regionId": "pacific_northwest",
-    "value": 2
+    "value": 4
   },
   {
     "id": "stampede_pass",
@@ -601,14 +630,14 @@ export const NODES: readonly NodeDef[] = [
     "name": "Tucson",
     "kind": "city",
     "regionId": "basin_and_desert",
-    "value": 2
+    "value": 4
   },
   {
     "id": "virginia_city",
     "name": "Virginia City",
     "kind": "city",
     "regionId": "basin_and_desert",
-    "value": 1
+    "value": 3
   },
   {
     "id": "wyoming_junction",
@@ -632,7 +661,7 @@ export const EDGES: readonly EdgeDef[] = [
       "dodge_city"
     ],
     "tier": 1,
-    "baseCost": 2,
+    "baseCost": 1,
     "bridge": false,
     "winterClosed": false,
     "doubleTrack": true,
@@ -651,7 +680,7 @@ export const EDGES: readonly EdgeDef[] = [
       "dodge_city"
     ],
     "tier": 1,
-    "baseCost": 2,
+    "baseCost": 1,
     "bridge": false,
     "winterClosed": false,
     "doubleTrack": true,
@@ -670,7 +699,7 @@ export const EDGES: readonly EdgeDef[] = [
       "kansas_city"
     ],
     "tier": 1,
-    "baseCost": 2,
+    "baseCost": 1,
     "bridge": true,
     "winterClosed": false,
     "doubleTrack": true,
@@ -690,7 +719,7 @@ export const EDGES: readonly EdgeDef[] = [
       "kansas_city"
     ],
     "tier": 1,
-    "baseCost": 2,
+    "baseCost": 1,
     "bridge": true,
     "winterClosed": false,
     "doubleTrack": true,
@@ -704,54 +733,117 @@ export const EDGES: readonly EdgeDef[] = [
     "id": "albuquerque~el_paso#1",
     "corridorId": "albuquerque~el_paso",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "albuquerque",
       "el_paso"
     ],
-    "tier": 1,
+    "tier": 2,
     "baseCost": 2,
     "bridge": true,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
     "flags": [
-      "B"
+      "B",
+      "P"
+    ]
+  },
+  {
+    "id": "albuquerque~el_paso#2",
+    "corridorId": "albuquerque~el_paso",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "albuquerque",
+      "el_paso"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": true,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "B",
+      "P"
     ]
   },
   {
     "id": "albuquerque~santa_fe#1",
     "corridorId": "albuquerque~santa_fe",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "albuquerque",
       "santa_fe"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "albuquerque~santa_fe#2",
+    "corridorId": "albuquerque~santa_fe",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "albuquerque",
+      "santa_fe"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "albuquerque~tucson#1",
     "corridorId": "albuquerque~tucson",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "albuquerque",
       "tucson"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "albuquerque~tucson#2",
+    "corridorId": "albuquerque~tucson",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "albuquerque",
+      "tucson"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "bismarck~deadwood#1",
@@ -763,7 +855,7 @@ export const EDGES: readonly EdgeDef[] = [
       "deadwood"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": true,
     "winterClosed": false,
     "doubleTrack": false,
@@ -777,88 +869,191 @@ export const EDGES: readonly EdgeDef[] = [
     "id": "bismarck~north_platte#1",
     "corridorId": "bismarck~north_platte",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "bismarck",
       "north_platte"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "bismarck~north_platte#2",
+    "corridorId": "bismarck~north_platte",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "bismarck",
+      "north_platte"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "boise~columbia_gorge#1",
     "corridorId": "boise~columbia_gorge",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "boise",
       "columbia_gorge"
     ],
     "tier": 2,
-    "baseCost": 4,
-    "bridge": true,
+    "baseCost": 2,
+    "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
     "flags": [
-      "B"
+      "P"
+    ]
+  },
+  {
+    "id": "boise~columbia_gorge#2",
+    "corridorId": "boise~columbia_gorge",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "boise",
+      "columbia_gorge"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
     ]
   },
   {
     "id": "boise~helena#1",
     "corridorId": "boise~helena",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "boise",
       "helena"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "boise~helena#2",
+    "corridorId": "boise~helena",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "boise",
+      "helena"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "boise~nevada_junction#1",
     "corridorId": "boise~nevada_junction",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "boise",
       "nevada_junction"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "boise~nevada_junction#2",
+    "corridorId": "boise~nevada_junction",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "boise",
+      "nevada_junction"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "cajon_pass~los_angeles#1",
     "corridorId": "cajon_pass~los_angeles",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "cajon_pass",
       "los_angeles"
     ],
-    "tier": 2,
-    "baseCost": 4,
+    "tier": 1,
+    "baseCost": 1,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "cajon_pass~los_angeles#2",
+    "corridorId": "cajon_pass~los_angeles",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "cajon_pass",
+      "los_angeles"
+    ],
+    "tier": 1,
+    "baseCost": 1,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "cajon_pass~mojave_junction#1",
@@ -869,15 +1064,13 @@ export const EDGES: readonly EdgeDef[] = [
       "cajon_pass",
       "mojave_junction"
     ],
-    "tier": 3,
-    "baseCost": 7,
+    "tier": 2,
+    "baseCost": 2,
     "bridge": false,
-    "winterClosed": true,
+    "winterClosed": false,
     "doubleTrack": false,
     "rightOfWay": null,
-    "flags": [
-      "H"
-    ]
+    "flags": []
   },
   {
     "id": "cheyenne~deadwood#1",
@@ -889,7 +1082,7 @@ export const EDGES: readonly EdgeDef[] = [
       "deadwood"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
     "doubleTrack": false,
@@ -902,18 +1095,39 @@ export const EDGES: readonly EdgeDef[] = [
     "id": "cheyenne~denver#1",
     "corridorId": "cheyenne~denver",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "cheyenne",
       "denver"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "cheyenne~denver#2",
+    "corridorId": "cheyenne~denver",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "cheyenne",
+      "denver"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "cheyenne~north_platte#1",
@@ -925,7 +1139,7 @@ export const EDGES: readonly EdgeDef[] = [
       "north_platte"
     ],
     "tier": 1,
-    "baseCost": 2,
+    "baseCost": 1,
     "bridge": false,
     "winterClosed": false,
     "doubleTrack": true,
@@ -944,7 +1158,7 @@ export const EDGES: readonly EdgeDef[] = [
       "north_platte"
     ],
     "tier": 1,
-    "baseCost": 2,
+    "baseCost": 1,
     "bridge": false,
     "winterClosed": false,
     "doubleTrack": true,
@@ -963,7 +1177,7 @@ export const EDGES: readonly EdgeDef[] = [
       "sherman_summit"
     ],
     "tier": 3,
-    "baseCost": 7,
+    "baseCost": 4,
     "bridge": false,
     "winterClosed": true,
     "doubleTrack": false,
@@ -982,7 +1196,7 @@ export const EDGES: readonly EdgeDef[] = [
       "leadville"
     ],
     "tier": 3,
-    "baseCost": 7,
+    "baseCost": 4,
     "bridge": false,
     "winterClosed": true,
     "doubleTrack": false,
@@ -995,71 +1209,155 @@ export const EDGES: readonly EdgeDef[] = [
     "id": "colorado_junction~salt_lake_city#1",
     "corridorId": "colorado_junction~salt_lake_city",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "colorado_junction",
       "salt_lake_city"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "colorado_junction~salt_lake_city#2",
+    "corridorId": "colorado_junction~salt_lake_city",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "colorado_junction",
+      "salt_lake_city"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "colorado_river_junction~mojave_junction#1",
     "corridorId": "colorado_river_junction~mojave_junction",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "colorado_river_junction",
       "mojave_junction"
     ],
-    "tier": 2,
-    "baseCost": 4,
+    "tier": 1,
+    "baseCost": 1,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "colorado_river_junction~mojave_junction#2",
+    "corridorId": "colorado_river_junction~mojave_junction",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "colorado_river_junction",
+      "mojave_junction"
+    ],
+    "tier": 1,
+    "baseCost": 1,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "colorado_river_junction~tucson#1",
     "corridorId": "colorado_river_junction~tucson",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "colorado_river_junction",
       "tucson"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": true,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
     "flags": [
-      "B"
+      "B",
+      "P"
+    ]
+  },
+  {
+    "id": "colorado_river_junction~tucson#2",
+    "corridorId": "colorado_river_junction~tucson",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "colorado_river_junction",
+      "tucson"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": true,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "B",
+      "P"
     ]
   },
   {
     "id": "columbia_gorge~portland#1",
     "corridorId": "columbia_gorge~portland",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "columbia_gorge",
       "portland"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "columbia_gorge~portland#2",
+    "corridorId": "columbia_gorge~portland",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "columbia_gorge",
+      "portland"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "columbia_gorge~spokane#1",
@@ -1071,7 +1369,7 @@ export const EDGES: readonly EdgeDef[] = [
       "spokane"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": true,
     "winterClosed": false,
     "doubleTrack": false,
@@ -1090,7 +1388,7 @@ export const EDGES: readonly EdgeDef[] = [
       "helena"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
     "doubleTrack": false,
@@ -1103,18 +1401,39 @@ export const EDGES: readonly EdgeDef[] = [
     "id": "denver~pueblo#1",
     "corridorId": "denver~pueblo",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "denver",
       "pueblo"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "denver~pueblo#2",
+    "corridorId": "denver~pueblo",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "denver",
+      "pueblo"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "dodge_city~fort_worth#1",
@@ -1125,7 +1444,7 @@ export const EDGES: readonly EdgeDef[] = [
       "dodge_city",
       "fort_worth"
     ],
-    "tier": 1,
+    "tier": 2,
     "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
@@ -1144,7 +1463,7 @@ export const EDGES: readonly EdgeDef[] = [
       "dodge_city",
       "fort_worth"
     ],
-    "tier": 1,
+    "tier": 2,
     "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
@@ -1164,7 +1483,7 @@ export const EDGES: readonly EdgeDef[] = [
       "pueblo"
     ],
     "tier": 1,
-    "baseCost": 2,
+    "baseCost": 1,
     "bridge": false,
     "winterClosed": false,
     "doubleTrack": true,
@@ -1183,7 +1502,7 @@ export const EDGES: readonly EdgeDef[] = [
       "pueblo"
     ],
     "tier": 1,
-    "baseCost": 2,
+    "baseCost": 1,
     "bridge": false,
     "winterClosed": false,
     "doubleTrack": true,
@@ -1196,18 +1515,39 @@ export const EDGES: readonly EdgeDef[] = [
     "id": "donner_pass~sacramento#1",
     "corridorId": "donner_pass~sacramento",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "donner_pass",
       "sacramento"
     ],
-    "tier": 2,
-    "baseCost": 4,
+    "tier": 1,
+    "baseCost": 1,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "donner_pass~sacramento#2",
+    "corridorId": "donner_pass~sacramento",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "donner_pass",
+      "sacramento"
+    ],
+    "tier": 1,
+    "baseCost": 1,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "donner_pass~virginia_city#1",
@@ -1219,7 +1559,7 @@ export const EDGES: readonly EdgeDef[] = [
       "virginia_city"
     ],
     "tier": 3,
-    "baseCost": 7,
+    "baseCost": 4,
     "bridge": false,
     "winterClosed": true,
     "doubleTrack": false,
@@ -1232,35 +1572,77 @@ export const EDGES: readonly EdgeDef[] = [
     "id": "el_paso~fort_worth#1",
     "corridorId": "el_paso~fort_worth",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "el_paso",
       "fort_worth"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "el_paso~fort_worth#2",
+    "corridorId": "el_paso~fort_worth",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "el_paso",
+      "fort_worth"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "el_paso~tucson#1",
     "corridorId": "el_paso~tucson",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "el_paso",
       "tucson"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "el_paso~tucson#2",
+    "corridorId": "el_paso~tucson",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "el_paso",
+      "tucson"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "helena~marias_pass#1",
@@ -1272,7 +1654,7 @@ export const EDGES: readonly EdgeDef[] = [
       "marias_pass"
     ],
     "tier": 3,
-    "baseCost": 7,
+    "baseCost": 4,
     "bridge": false,
     "winterClosed": true,
     "doubleTrack": false,
@@ -1285,18 +1667,39 @@ export const EDGES: readonly EdgeDef[] = [
     "id": "leadville~royal_gorge#1",
     "corridorId": "leadville~royal_gorge",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "leadville",
       "royal_gorge"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "leadville~royal_gorge#2",
+    "corridorId": "leadville~royal_gorge",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "leadville",
+      "royal_gorge"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "los_angeles~san_diego#1",
@@ -1308,7 +1711,7 @@ export const EDGES: readonly EdgeDef[] = [
       "san_diego"
     ],
     "tier": 1,
-    "baseCost": 2,
+    "baseCost": 1,
     "bridge": false,
     "winterClosed": false,
     "doubleTrack": true,
@@ -1327,7 +1730,7 @@ export const EDGES: readonly EdgeDef[] = [
       "san_diego"
     ],
     "tier": 1,
-    "baseCost": 2,
+    "baseCost": 1,
     "bridge": false,
     "winterClosed": false,
     "doubleTrack": true,
@@ -1340,18 +1743,39 @@ export const EDGES: readonly EdgeDef[] = [
     "id": "marias_pass~spokane#1",
     "corridorId": "marias_pass~spokane",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "marias_pass",
       "spokane"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "marias_pass~spokane#2",
+    "corridorId": "marias_pass~spokane",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "marias_pass",
+      "spokane"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "mojave_junction~tehachapi_pass#1",
@@ -1362,49 +1786,89 @@ export const EDGES: readonly EdgeDef[] = [
       "mojave_junction",
       "tehachapi_pass"
     ],
-    "tier": 3,
-    "baseCost": 7,
+    "tier": 2,
+    "baseCost": 2,
     "bridge": false,
-    "winterClosed": true,
+    "winterClosed": false,
     "doubleTrack": false,
     "rightOfWay": null,
-    "flags": [
-      "H"
-    ]
+    "flags": []
   },
   {
     "id": "nevada_junction~promontory_summit#1",
     "corridorId": "nevada_junction~promontory_summit",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "nevada_junction",
       "promontory_summit"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "nevada_junction~promontory_summit#2",
+    "corridorId": "nevada_junction~promontory_summit",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "nevada_junction",
+      "promontory_summit"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "nevada_junction~virginia_city#1",
     "corridorId": "nevada_junction~virginia_city",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "nevada_junction",
       "virginia_city"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "nevada_junction~virginia_city#2",
+    "corridorId": "nevada_junction~virginia_city",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "nevada_junction",
+      "virginia_city"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "north_platte~omaha#1",
@@ -1416,7 +1880,7 @@ export const EDGES: readonly EdgeDef[] = [
       "omaha"
     ],
     "tier": 1,
-    "baseCost": 2,
+    "baseCost": 1,
     "bridge": true,
     "winterClosed": false,
     "doubleTrack": true,
@@ -1436,7 +1900,7 @@ export const EDGES: readonly EdgeDef[] = [
       "omaha"
     ],
     "tier": 1,
-    "baseCost": 2,
+    "baseCost": 1,
     "bridge": true,
     "winterClosed": false,
     "doubleTrack": true,
@@ -1456,7 +1920,7 @@ export const EDGES: readonly EdgeDef[] = [
       "promontory_summit"
     ],
     "tier": 3,
-    "baseCost": 7,
+    "baseCost": 4,
     "bridge": false,
     "winterClosed": true,
     "doubleTrack": false,
@@ -1469,53 +1933,116 @@ export const EDGES: readonly EdgeDef[] = [
     "id": "ogden~salt_lake_city#1",
     "corridorId": "ogden~salt_lake_city",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "ogden",
       "salt_lake_city"
     ],
     "tier": 1,
-    "baseCost": 2,
+    "baseCost": 1,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "ogden~salt_lake_city#2",
+    "corridorId": "ogden~salt_lake_city",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "ogden",
+      "salt_lake_city"
+    ],
+    "tier": 1,
+    "baseCost": 1,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "ogden~wyoming_junction#1",
     "corridorId": "ogden~wyoming_junction",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "ogden",
       "wyoming_junction"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "ogden~wyoming_junction#2",
+    "corridorId": "ogden~wyoming_junction",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "ogden",
+      "wyoming_junction"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "portland~seattle#1",
     "corridorId": "portland~seattle",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "portland",
       "seattle"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": true,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
     "flags": [
-      "B"
+      "B",
+      "P"
+    ]
+  },
+  {
+    "id": "portland~seattle#2",
+    "corridorId": "portland~seattle",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "portland",
+      "seattle"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": true,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "B",
+      "P"
     ]
   },
   {
@@ -1528,7 +2055,7 @@ export const EDGES: readonly EdgeDef[] = [
       "raton_pass"
     ],
     "tier": 3,
-    "baseCost": 7,
+    "baseCost": 4,
     "bridge": false,
     "winterClosed": true,
     "doubleTrack": false,
@@ -1547,7 +2074,7 @@ export const EDGES: readonly EdgeDef[] = [
       "royal_gorge"
     ],
     "tier": 3,
-    "baseCost": 7,
+    "baseCost": 4,
     "bridge": false,
     "winterClosed": true,
     "doubleTrack": false,
@@ -1560,18 +2087,39 @@ export const EDGES: readonly EdgeDef[] = [
     "id": "raton_pass~santa_fe#1",
     "corridorId": "raton_pass~santa_fe",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "raton_pass",
       "santa_fe"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "raton_pass~santa_fe#2",
+    "corridorId": "raton_pass~santa_fe",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "raton_pass",
+      "santa_fe"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "sacramento~san_francisco#1",
@@ -1583,7 +2131,7 @@ export const EDGES: readonly EdgeDef[] = [
       "san_francisco"
     ],
     "tier": 1,
-    "baseCost": 2,
+    "baseCost": 1,
     "bridge": false,
     "winterClosed": false,
     "doubleTrack": true,
@@ -1602,7 +2150,7 @@ export const EDGES: readonly EdgeDef[] = [
       "san_francisco"
     ],
     "tier": 1,
-    "baseCost": 2,
+    "baseCost": 1,
     "bridge": false,
     "winterClosed": false,
     "doubleTrack": true,
@@ -1615,69 +2163,153 @@ export const EDGES: readonly EdgeDef[] = [
     "id": "sacramento~tehachapi_pass#1",
     "corridorId": "sacramento~tehachapi_pass",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "sacramento",
       "tehachapi_pass"
     ],
-    "tier": 2,
-    "baseCost": 4,
+    "tier": 1,
+    "baseCost": 1,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "sacramento~tehachapi_pass#2",
+    "corridorId": "sacramento~tehachapi_pass",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "sacramento",
+      "tehachapi_pass"
+    ],
+    "tier": 1,
+    "baseCost": 1,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "salt_lake_city~south_pass#1",
     "corridorId": "salt_lake_city~south_pass",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "salt_lake_city",
       "south_pass"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "salt_lake_city~south_pass#2",
+    "corridorId": "salt_lake_city~south_pass",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "salt_lake_city",
+      "south_pass"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "seattle~stampede_pass#1",
     "corridorId": "seattle~stampede_pass",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "seattle",
       "stampede_pass"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "seattle~stampede_pass#2",
+    "corridorId": "seattle~stampede_pass",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "seattle",
+      "stampede_pass"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "sherman_summit~wyoming_junction#1",
     "corridorId": "sherman_summit~wyoming_junction",
     "lane": 1,
-    "lanes": 1,
+    "lanes": 2,
     "endpoints": [
       "sherman_summit",
       "wyoming_junction"
     ],
     "tier": 2,
-    "baseCost": 4,
+    "baseCost": 2,
     "bridge": false,
     "winterClosed": false,
-    "doubleTrack": false,
+    "doubleTrack": true,
     "rightOfWay": null,
-    "flags": []
+    "flags": [
+      "P"
+    ]
+  },
+  {
+    "id": "sherman_summit~wyoming_junction#2",
+    "corridorId": "sherman_summit~wyoming_junction",
+    "lane": 2,
+    "lanes": 2,
+    "endpoints": [
+      "sherman_summit",
+      "wyoming_junction"
+    ],
+    "tier": 2,
+    "baseCost": 2,
+    "bridge": false,
+    "winterClosed": false,
+    "doubleTrack": true,
+    "rightOfWay": null,
+    "flags": [
+      "P"
+    ]
   },
   {
     "id": "south_pass~wyoming_junction#1",
@@ -1689,7 +2321,7 @@ export const EDGES: readonly EdgeDef[] = [
       "wyoming_junction"
     ],
     "tier": 3,
-    "baseCost": 7,
+    "baseCost": 4,
     "bridge": false,
     "winterClosed": true,
     "doubleTrack": false,
@@ -1709,7 +2341,7 @@ export const EDGES: readonly EdgeDef[] = [
       "stampede_pass"
     ],
     "tier": 3,
-    "baseCost": 7,
+    "baseCost": 4,
     "bridge": false,
     "winterClosed": true,
     "doubleTrack": false,
@@ -1743,8 +2375,8 @@ export const START_PAIRS: readonly StartPairDef[] = [
   },
   {
     "homeCityId": "fort_worth",
-    "spurCityId": "dodge_city",
-    "spurEdgeId": "dodge_city~fort_worth#1"
+    "spurCityId": "el_paso",
+    "spurEdgeId": "el_paso~fort_worth#1"
   },
   {
     "homeCityId": "portland",
@@ -1776,7 +2408,7 @@ export const CONTRACT_TEMPLATES: readonly ContractTemplateDef[] = [
     "origin": "kansas_city",
     "destination": "abilene",
     "cargo": "cattle",
-    "basePayout": 3
+    "basePayout": 2
   },
   {
     "index": 3,
@@ -1790,9 +2422,9 @@ export const CONTRACT_TEMPLATES: readonly ContractTemplateDef[] = [
     "index": 4,
     "kind": "local",
     "origin": "fort_worth",
-    "destination": "dodge_city",
+    "destination": "el_paso",
     "cargo": "cattle",
-    "basePayout": 3
+    "basePayout": 2
   },
   {
     "index": 5,
@@ -1805,7 +2437,7 @@ export const CONTRACT_TEMPLATES: readonly ContractTemplateDef[] = [
   {
     "index": 6,
     "kind": "regional",
-    "origin": "abilene",
+    "origin": "north_platte",
     "destination": "denver",
     "cargo": "grain",
     "basePayout": 7
@@ -1816,31 +2448,31 @@ export const CONTRACT_TEMPLATES: readonly ContractTemplateDef[] = [
     "origin": "north_platte",
     "destination": "ogden",
     "cargo": "grain",
-    "basePayout": 9
+    "basePayout": 10
   },
   {
     "index": 8,
     "kind": "regional",
-    "origin": "dodge_city",
-    "destination": "pueblo",
-    "cargo": "cattle",
-    "basePayout": 6
-  },
-  {
-    "index": 9,
-    "kind": "regional",
-    "origin": "tucson",
-    "destination": "los_angeles",
+    "origin": "bismarck",
+    "destination": "deadwood",
     "cargo": "mail",
     "basePayout": 8
   },
   {
+    "index": 9,
+    "kind": "regional",
+    "origin": "abilene",
+    "destination": "denver",
+    "cargo": "grain",
+    "basePayout": 7
+  },
+  {
     "index": 10,
     "kind": "regional",
-    "origin": "sacramento",
-    "destination": "virginia_city",
-    "cargo": "supplies",
-    "basePayout": 7
+    "origin": "dodge_city",
+    "destination": "santa_fe",
+    "cargo": "cattle",
+    "basePayout": 9
   },
   {
     "index": 11,
@@ -1848,44 +2480,92 @@ export const CONTRACT_TEMPLATES: readonly ContractTemplateDef[] = [
     "origin": "pueblo",
     "destination": "leadville",
     "cargo": "supplies",
-    "basePayout": 7
+    "basePayout": 8
   },
   {
     "index": 12,
     "kind": "regional",
-    "origin": "bismarck",
-    "destination": "deadwood",
-    "cargo": "mail",
-    "basePayout": 6
+    "origin": "fort_worth",
+    "destination": "santa_fe",
+    "cargo": "cattle",
+    "basePayout": 13
   },
   {
     "index": 13,
     "kind": "regional",
-    "origin": "boise",
-    "destination": "portland",
-    "cargo": "timber",
-    "basePayout": 8
+    "origin": "san_diego",
+    "destination": "tucson",
+    "cargo": "mail",
+    "basePayout": 15
   },
   {
     "index": 14,
     "kind": "regional",
-    "origin": "spokane",
-    "destination": "seattle",
-    "cargo": "timber",
-    "basePayout": 7
+    "origin": "los_angeles",
+    "destination": "sacramento",
+    "cargo": "supplies",
+    "basePayout": 13
   },
   {
     "index": 15,
     "kind": "regional",
+    "origin": "los_angeles",
+    "destination": "el_paso",
+    "cargo": "mail",
+    "basePayout": 15
+  },
+  {
+    "index": 16,
+    "kind": "regional",
+    "origin": "sacramento",
+    "destination": "virginia_city",
+    "cargo": "supplies",
+    "basePayout": 12
+  },
+  {
+    "index": 17,
+    "kind": "regional",
+    "origin": "sacramento",
+    "destination": "boise",
+    "cargo": "timber",
+    "basePayout": 13
+  },
+  {
+    "index": 18,
+    "kind": "regional",
     "origin": "ogden",
     "destination": "san_francisco",
     "cargo": "mail",
-    "basePayout": 12
+    "basePayout": 16
+  },
+  {
+    "index": 19,
+    "kind": "regional",
+    "origin": "boise",
+    "destination": "portland",
+    "cargo": "timber",
+    "basePayout": 10
+  },
+  {
+    "index": 20,
+    "kind": "regional",
+    "origin": "spokane",
+    "destination": "seattle",
+    "cargo": "timber",
+    "basePayout": 10
+  },
+  {
+    "index": 21,
+    "kind": "regional",
+    "origin": "helena",
+    "destination": "spokane",
+    "cargo": "supplies",
+    "basePayout": 10
   }
 ];
 
 export const LOCAL_CONTRACT_COUNT = 6;
-export const REGIONAL_CONTRACT_DRAW_COUNT = 3;
+export const REGIONAL_CONTRACT_DRAW_COUNT = 6;
 
 export const ROUND_CALENDAR: readonly RoundCalendarEntry[] = [
   { roundIndex: 0, year: 1867, season: "spring", historyCardIds: ["railroad_workers"] },

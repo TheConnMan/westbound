@@ -72,7 +72,7 @@ describe("Package 3: rules engine", () => {
     assert.deepEqual(t1a, t1b);
   });
 
-  it("initializes opening snapshot with spring context and seat 0 opening rent", () => {
+  it("initializes opening snapshot with spring context and Depot turn-open rent", () => {
     const state = createGame({ seatCount: 4 }, 42);
     assert.equal(state.round, 0);
     assert.equal(state.slot, 0);
@@ -82,18 +82,20 @@ describe("Package 3: rules engine", () => {
     assert.equal(state.finished, false);
     assert.deepEqual(state.historyCardIds, ["railroad_workers"]);
     assert.deepEqual(state.closedEdgeIds, []);
-    assert.equal(state.contracts.length, 9);
+    assert.equal(state.contracts.length, 12); // 6 local + 6 regional in spring
     assert.equal(activeSeat(state), 0);
 
-    // Seat 0 gets $20 + $1 opening home Office rent = $21; seats 1..3 start at $20
-    assert.equal(state.seats[0]!.cash, 21);
-    assert.equal(state.seats[1]!.cash, 20);
-    assert.equal(state.seats[2]!.cash, 20);
-    assert.equal(state.seats[3]!.cash, 20);
+    // Home Office earns $0 rent, so every seat starts at $5
+    assert.equal(state.seats[0]!.cash, 5);
+    assert.equal(state.seats[1]!.cash, 5);
+    assert.equal(state.seats[2]!.cash, 5);
+    assert.equal(state.seats[3]!.cash, 5);
 
-    // After seat 0 passes, seat 1 opens with +$1 rent -> $21
-    const after0 = applyTurn(state, 0, [], 1);
-    assert.equal(after0.state.seats[1]!.cash, 21);
+    // Give seat 1 a Depot at home -> after seat 0 passes, seat 1 opens with +$1 rent -> $6
+    const withDepot = clone(state);
+    withDepot.towns[withDepot.seats[1]!.homeCityId] = { owner: 1, improvement: "depot" };
+    const after0 = applyTurn(withDepot, 0, [], 1);
+    assert.equal(after0.state.seats[1]!.cash, 6);
     const rentEv = after0.events.find((e) => e.type === "ledgerChanged" && e.reason === "rent");
     assert.ok(rentEv && rentEv.type === "ledgerChanged");
     assert.equal(rentEv.owner, 1);
@@ -275,7 +277,7 @@ describe("Package 3: rules engine", () => {
     testState.seats[seat]!.cash = 30;
     testState.seats[seat]!.crews = ["cheyenne", "denver"];
 
-    // Crew 0 started at cheyenne -> CAN build cheyenne~deadwood#1 (2L: $4 build + $2 rightOfWay)
+    // Crew 0 started at cheyenne -> CAN build cheyenne~deadwood#1 (2L: $2 build + $2 rightOfWay)
     const ok = applyTurn(
       testState,
       seat,
@@ -284,13 +286,13 @@ describe("Package 3: rules engine", () => {
     );
     assert.equal(ok.state.trackOwners["cheyenne~deadwood#1"], seat);
     assert.equal(ok.state.seats[seat]!.crews[0], "deadwood");
-    assert.equal(ok.state.seats[seat]!.cash, 24);
+    assert.equal(ok.state.seats[seat]!.cash, 26);
     assert.equal(ok.events[0]!.type, "trackBuilt");
     assert.equal(ok.events[1]!.type, "ledgerChanged");
     assert.equal(ok.events[2]!.type, "ledgerChanged");
     if (ok.events[1]!.type === "ledgerChanged" && ok.events[2]!.type === "ledgerChanged") {
       assert.equal(ok.events[1]!.reason, "build");
-      assert.equal(ok.events[1]!.cashDelta, -4);
+      assert.equal(ok.events[1]!.cashDelta, -2);
       assert.equal(ok.events[2]!.reason, "rightOfWay");
       assert.equal(ok.events[2]!.cashDelta, -2);
     }
@@ -335,8 +337,8 @@ describe("Package 3: rules engine", () => {
     // Issuing a bond first does not move crew 0, so crew 0 can still build the S route from wyoming_junction
     const shoshoneState = clone(testState);
     shoshoneState.seats[seat]!.crews[0] = "wyoming_junction";
-    shoshoneState.seats[seat]!.cash = 5;
-    // south_pass~wyoming_junction#1 is 3HS ($7 + $2 rightOfWay = $9); issueBond gives +$5 -> $10 >= $9
+    shoshoneState.seats[seat]!.cash = 2;
+    // south_pass~wyoming_junction#1 is 3HS ($4 + $2 rightOfWay = $6); issueBond gives +$5 -> $7 >= $6
     const shoshoneRes = applyTurn(
       shoshoneState,
       seat,
@@ -399,7 +401,7 @@ describe("Package 3: rules engine", () => {
     base.towns["denver"] = null;
     base.towns["pueblo"] = null;
 
-    // Branch 1: Denver -> office ($2) -> depot ($3) -> grain_elevator ($4)
+    // Branch 1: Denver -> office ($2) -> depot ($3) -> grain_elevator ($3)
     const t1 = applyTurn(
       base,
       0,
@@ -484,13 +486,13 @@ describe("Package 3: rules engine", () => {
     const rivalB = (seat + 2) % 3;
 
     // Criterion 1: Minimize tolls even if longer
-    // Contract 2~7: North Platte -> Ogden (grain, base $9, fall +$2 = $11)
+    // Contract 2~7: North Platte -> Ogden (grain, base $10, fall +$2 = $12)
     // Short northern route (4 segs, 2 tolls):
     //   cheyenne~north_platte#1 (rivalA) -> cheyenne~sherman_summit#1 (rivalB) -> sherman_summit~wyoming_junction#1 (seat) -> ogden~wyoming_junction#1 (seat)
     // Longer northern loop via Bismarck & Deadwood (6 segs, 1 toll):
     //   bismarck~north_platte#1 (seat) -> bismarck~deadwood#1 (seat) -> cheyenne~deadwood#1 (seat) -> cheyenne~sherman_summit#1 (rivalB) -> sherman_summit~wyoming_junction#1 (seat) -> ogden~wyoming_junction#1 (seat)
     const tollTest = clone(fallBase);
-    tollTest.contracts[7] = { id: "2~7", templateIndex: 7, fulfilled: false };
+    tollTest.contracts[0] = { id: "2~7", templateIndex: 7, fulfilled: false };
     assert.equal(CONTRACT_TEMPLATES[7]!.origin, "north_platte");
     assert.equal(CONTRACT_TEMPLATES[7]!.destination, "ogden");
     for (const k of Object.keys(tollTest.trackOwners) as (keyof typeof tollTest.trackOwners)[]) {
@@ -513,7 +515,7 @@ describe("Package 3: rules engine", () => {
     if (shipEv.type === "shipmentDelivered") {
       assert.equal(shipEv.edgeIds.length, 6);
       assert.deepEqual(shipEv.tolls, [{ owner: rivalB, amount: 1 }]);
-      assert.equal(shipEv.payout, 11); // $9 base + $2 fall grain
+      assert.equal(shipEv.payout, 12); // $10 base + $2 fall grain
     }
 
     // Criterion 2: Equal tolls -> minimize segment count
@@ -533,8 +535,11 @@ describe("Package 3: rules engine", () => {
     }
 
     // Criterion 3: Equal tolls and segment count -> lexicographic edge ID sequence
+    // Template 9 is Abilene -> Denver (grain, base $7, fall +$2 = $9)
     const lexTest = clone(fallBase);
-    lexTest.contracts[6] = { id: "2~6", templateIndex: 6, fulfilled: false }; // Abilene -> Denver
+    lexTest.contracts[0] = { id: "2~9", templateIndex: 9, fulfilled: false };
+    assert.equal(CONTRACT_TEMPLATES[9]!.origin, "abilene");
+    assert.equal(CONTRACT_TEMPLATES[9]!.destination, "denver");
     for (const k of Object.keys(lexTest.trackOwners) as (keyof typeof lexTest.trackOwners)[]) {
       lexTest.trackOwners[k] = null;
     }
@@ -544,24 +549,24 @@ describe("Package 3: rules engine", () => {
     lexTest.trackOwners["dodge_city~pueblo#1"] = seat;
     lexTest.trackOwners["dodge_city~pueblo#2"] = seat;
     lexTest.trackOwners["denver~pueblo#1"] = seat;
-    // Also give seat a Grain Elevator at BOTH terminals -> must add +$1 ONLY ONCE!
+    // Also give seat a Grain Elevator at BOTH terminals -> must add +$2 ONLY ONCE!
     lexTest.towns["abilene"] = { owner: seat, improvement: "grain_elevator" };
     lexTest.towns["denver"] = { owner: seat, improvement: "grain_elevator" };
 
-    const lexRes = applyTurn(lexTest, seat, [{ type: "ship", contractId: "2~6" }], 1);
+    const lexRes = applyTurn(lexTest, seat, [{ type: "ship", contractId: "2~9" }], 1);
     if (lexRes.events[0]!.type === "shipmentDelivered") {
       assert.deepEqual(lexRes.events[0]!.edgeIds, [
         "abilene~dodge_city#1",
         "dodge_city~pueblo#1",
         "denver~pueblo#1",
       ]);
-      // $7 base + $2 fall grain + $1 Grain Elevator (once) = $10
-      assert.equal(lexRes.events[0]!.payout, 10);
+      // $7 base + $2 fall grain + $2 Grain Elevator (once) = $11
+      assert.equal(lexRes.events[0]!.payout, 11);
     }
 
     // Shipper must afford tolls BEFORE payout; ledger emits toll debit, credits in ascending seat order, then payout
     const multiToll = clone(fallBase);
-    multiToll.contracts[6] = { id: "2~6", templateIndex: 6, fulfilled: false };
+    multiToll.contracts[0] = { id: "2~9", templateIndex: 9, fulfilled: false };
     for (const k of Object.keys(multiToll.trackOwners) as (keyof typeof multiToll.trackOwners)[]) {
       multiToll.trackOwners[k] = null;
     }
@@ -572,13 +577,13 @@ describe("Package 3: rules engine", () => {
     // Cash = 1 < 2 tolls -> rejected even though payout is $9
     multiToll.seats[seat]!.cash = 1;
     assert.throws(
-      () => applyTurn(multiToll, seat, [{ type: "ship", contractId: "2~6" }], 1),
+      () => applyTurn(multiToll, seat, [{ type: "ship", contractId: "2~9" }], 1),
       (err: unknown) => err instanceof RuleError && err.code === "ILLEGAL_ACTION",
     );
 
     // Cash = 2 -> succeeds with exact event order
     multiToll.seats[seat]!.cash = 2;
-    const multiRes = applyTurn(multiToll, seat, [{ type: "ship", contractId: "2~6" }], 1);
+    const multiRes = applyTurn(multiToll, seat, [{ type: "ship", contractId: "2~9" }], 1);
     const lowRival = Math.min(rivalA, rivalB);
     const highRival = Math.max(rivalA, rivalB);
     assert.equal(multiRes.events[0]!.type, "shipmentDelivered");
@@ -601,8 +606,8 @@ describe("Package 3: rules engine", () => {
           multiToll,
           seat,
           [
-            { type: "ship", contractId: "2~6" },
-            { type: "ship", contractId: "2~6" },
+            { type: "ship", contractId: "2~9" },
+            { type: "ship", contractId: "2~9" },
           ],
           1,
         ),
@@ -611,39 +616,48 @@ describe("Package 3: rules engine", () => {
   });
 
   it("applies all four seasons' effects including spring floods, summer drought, fall harvest, winter closures", () => {
-    // Spring floods: bridge adds +$2 on top of +$2 bridge fee
+    // Spring floods: bridge adds +$2 on top of +$1 bridge fee
     assert.deepEqual(getBuildPrice("north_platte~omaha#1", "spring"), {
-      constructionCost: 6, // 2 + 2 bridge + 2 spring flood
-      rightOfWayFee: 0,
-      totalCost: 6,
-    });
-    assert.deepEqual(getBuildPrice("north_platte~omaha#1", "summer"), {
-      constructionCost: 4, // 2 + 2 bridge
+      constructionCost: 4, // 1 + 1 bridge + 2 spring flood
       rightOfWayFee: 0,
       totalCost: 4,
     });
+    assert.deepEqual(getBuildPrice("north_platte~omaha#1", "summer"), {
+      constructionCost: 2, // 1 + 1 bridge
+      rightOfWayFee: 0,
+      totalCost: 2,
+    });
     assert.deepEqual(getBuildPrice("bismarck~deadwood#1", "spring"), {
-      constructionCost: 8, // 4 + 2 bridge + 2 spring flood
+      constructionCost: 5, // 2 + 1 bridge + 2 spring flood
       rightOfWayFee: 2,
-      totalCost: 10,
+      totalCost: 7,
     });
 
-    // Summer drought: cattle -$2
+    // Summer drought: cattle -$2 (and Freight Yard adds +$2)
+    // Template 12 is Fort Worth -> Santa Fe, cattle $13
     const summer = clone(advanceToRound(createGame({ seatCount: 2 }, 15), 1));
     const sSeat = activeSeat(summer)!;
-    summer.trackOwners["abilene~kansas_city#1"] = sSeat;
-    summer.towns["kansas_city"] = { owner: sSeat, improvement: "freight_yard" };
-    // Local contract 1~2 is Kansas City -> Abilene, cattle $3 - $2 summer drought + $1 Freight Yard = $2
-    const summerShip = applyTurn(summer, sSeat, [{ type: "ship", contractId: "1~2" }], 1);
+    summer.contracts[0] = { id: "1~12", templateIndex: 12, fulfilled: false };
+    assert.equal(CONTRACT_TEMPLATES[12]!.origin, "fort_worth");
+    assert.equal(CONTRACT_TEMPLATES[12]!.destination, "santa_fe");
+    summer.trackOwners["el_paso~fort_worth#1"] = sSeat;
+    summer.trackOwners["albuquerque~el_paso#1"] = sSeat;
+    summer.trackOwners["albuquerque~santa_fe#1"] = sSeat;
+    summer.towns["fort_worth"] = { owner: sSeat, improvement: "freight_yard" };
+    // $13 cattle - $2 summer drought + $2 Freight Yard = $13
+    const summerShip = applyTurn(summer, sSeat, [{ type: "ship", contractId: "1~12" }], 1);
     if (summerShip.events[0]!.type === "shipmentDelivered") {
-      assert.equal(summerShip.events[0]!.payout, 2);
+      assert.equal(summerShip.events[0]!.payout, 13);
     }
 
     // Winter: Freight Yard applies to shipment even when town earns no rent (only H edge owned)
     const winter = clone(advanceToRound(createGame({ seatCount: 2 }, 15), 3));
     assert.deepEqual(winter.closedEdgeIds, [...WINTER_CLOSED_EDGE_IDS]);
     const wSeat = activeSeat(winter)!;
-    winter.contracts[6] = { id: "3~11", templateIndex: 11, fulfilled: false }; // Pueblo -> Leadville, supplies $7
+    // Template 11 is Pueblo -> Leadville, supplies $8
+    winter.contracts[0] = { id: "3~11", templateIndex: 11, fulfilled: false };
+    assert.equal(CONTRACT_TEMPLATES[11]!.origin, "pueblo");
+    assert.equal(CONTRACT_TEMPLATES[11]!.destination, "leadville");
     winter.trackOwners["leadville~royal_gorge#1"] = wSeat; // open
     winter.trackOwners["pueblo~royal_gorge#1"] = wSeat; // H -> closed!
     // Cannot ship over closed H edge
@@ -655,42 +669,49 @@ describe("Package 3: rules engine", () => {
     // Town with Freight Yard whose ONLY owned incident edge is H still boosts eligible shipment on rival open track
     const yardWinter = clone(winter);
     const otherSeat = 1 - wSeat;
-    yardWinter.contracts[6] = { id: "3~10", templateIndex: 10, fulfilled: false }; // Sacramento -> Virginia City, supplies $7
-    yardWinter.towns["virginia_city"] = { owner: wSeat, improvement: "freight_yard" };
-    yardWinter.trackOwners["donner_pass~virginia_city#1"] = wSeat; // H -> closed, so virginia_city earns NO rent!
-    // Open route via Boise/Nevada Junction? Or via Tehachapi? No, donner_pass~virginia_city is H.
-    // Let's use Pueblo -> Dodge City (cattle $6, template 8):
-    // Seat owns town Pueblo (freight_yard) + only owns pueblo~raton_pass#1 (H, closed -> no rent),
-    // rival owns dodge_city~pueblo#1 (open)!
-    yardWinter.contracts[6] = { id: "3~8", templateIndex: 8, fulfilled: false }; // Dodge City -> Pueblo, cattle $6
     for (const k of Object.keys(yardWinter.trackOwners) as (keyof typeof yardWinter.trackOwners)[]) {
       yardWinter.trackOwners[k] = null;
     }
-    yardWinter.towns["pueblo"] = { owner: wSeat, improvement: "freight_yard" };
-    yardWinter.trackOwners["pueblo~raton_pass#1"] = wSeat; // closed H edge
-    yardWinter.trackOwners["dodge_city~pueblo#1"] = otherSeat; // open rival edge
+    // Spokane -> Seattle (template 20, timber $10) has an open winter route via Columbia Gorge & Portland,
+    // while wSeat only owns the winter-closed H edge spokane~stampede_pass#1 into Spokane.
+    yardWinter.contracts[0] = { id: "3~20", templateIndex: 20, fulfilled: false }; // Spokane -> Seattle, timber $10
+    assert.equal(CONTRACT_TEMPLATES[20]!.origin, "spokane");
+    assert.equal(CONTRACT_TEMPLATES[20]!.destination, "seattle");
+    yardWinter.towns[yardWinter.seats[wSeat]!.homeCityId] = { owner: wSeat, improvement: "depot" }; // $1 rent at home
+    yardWinter.towns["spokane"] = { owner: wSeat, improvement: "freight_yard" };
+    yardWinter.trackOwners["spokane~stampede_pass#1"] = wSeat; // closed H edge -> spokane earns NO rent in winter!
+    yardWinter.trackOwners["columbia_gorge~spokane#1"] = otherSeat; // open rival edges
+    yardWinter.trackOwners["columbia_gorge~portland#1"] = otherSeat;
+    yardWinter.trackOwners["portland~seattle#1"] = otherSeat;
     yardWinter.seats[wSeat]!.cash = 10;
 
-    const yardRes = applyTurn(yardWinter, wSeat, [{ type: "ship", contractId: "3~8" }], 1);
+    // Verify spokane earns NO rent in winter (only H edge owned), while home Depot still earns $1:
+    // Give otherSeat (who opens slot 1 of winter right after wSeat acts) a home Depot + spokane Freight Yard with only closed H edge.
+    yardWinter.towns[yardWinter.seats[otherSeat]!.homeCityId] = { owner: otherSeat, improvement: "depot" };
+    yardWinter.towns["leadville"] = { owner: otherSeat, improvement: "freight_yard" };
+    yardWinter.trackOwners["colorado_junction~leadville#1"] = otherSeat; // closed H edge -> leadville earns NO rent in winter!
+
+    const yardRes = applyTurn(yardWinter, wSeat, [{ type: "ship", contractId: "3~20" }], 1);
     if (yardRes.events[0]!.type === "shipmentDelivered") {
-      assert.equal(yardRes.events[0]!.payout, 7); // $6 cattle + $1 Freight Yard
-      assert.deepEqual(yardRes.events[0]!.tolls, [{ owner: otherSeat, amount: 1 }]);
+      assert.equal(yardRes.events[0]!.payout, 12); // $10 timber + $2 Freight Yard
+      assert.deepEqual(yardRes.events[0]!.tolls, [{ owner: otherSeat, amount: 3 }]);
     }
 
-    // Verify pueblo earns NO rent in winter (only H edge owned), while home still earns $1
-    const afterOther = applyTurn(yardRes.state, otherSeat, [], 2);
-    const rentEvents = afterOther.events.filter(
+    // Opening otherSeat's winter turn emits only $1 rent (home Depot), NOT leadville ($1)!
+    const rentEvents = yardRes.events.filter(
       (e): e is Extract<GameEvent, { type: "ledgerChanged" }> =>
         e.type === "ledgerChanged" && e.reason === "rent",
     );
     assert.equal(rentEvents.length, 1);
-    assert.equal(rentEvents[0]!.cashDelta, 1); // Home office ($1) only, NOT pueblo ($2)!
+    assert.equal(rentEvents[0]!.owner, otherSeat);
+    assert.equal(rentEvents[0]!.cashDelta, 1);
   });
 
-  it("handles bond limits, interest rounding, arrears carry/repayment, and insolvency", () => {
+  it("handles bond limits, per-bond interest, arrears carry/repayment, and insolvency", () => {
     const base = clone(createGame({ seatCount: 2 }, 31));
-    // Seat 1 has 3 bonds (interest = ceil(3/2) = $2), cash = $0, arrears = $0, home Office rent = $1
-    base.seats[1]!.bonds = 3;
+    // Give seat 1 a Depot at home ($1 rent), 2 bonds ($2 interest/turn), cash = $0, arrears = $0
+    base.towns[base.seats[1]!.homeCityId] = { owner: 1, improvement: "depot" };
+    base.seats[1]!.bonds = 2;
     base.seats[1]!.cash = 0;
     base.seats[1]!.arrears = 0;
 
@@ -719,26 +740,27 @@ describe("Package 3: rules engine", () => {
     assert.equal(t2.state.seats[1]!.cash, 0);
     assert.equal(t2.state.seats[1]!.arrears, 2);
 
-    // Seat 1 issues a bond (+$5 cash, 4 bonds, interest still ceil(4/2) = $2)
+    // Seat 1 issues a bond (+$5 cash, 3 bonds, interest = $3)
     const t4 = applyTurn(t2.state, 1, [{ type: "issueBond" }], 4).state;
     assert.equal(t4.seats[1]!.cash, 5);
-    assert.equal(t4.seats[1]!.bonds, 4);
+    assert.equal(t4.seats[1]!.bonds, 3);
 
     // Seat 0 passes -> opens round 2 slot 0 (seat 0 again), then seat 0 passes -> opens seat 1's turn:
-    // rent +$1 -> cash $6; totalDue = 2 arrears + 2 interest = 4 -> pays $4, arrears drops to 0, cash becomes $2
+    // rent +$1 -> cash $6; totalDue = 2 arrears + 3 interest = 5 -> pays $5, arrears drops to 0, cash becomes $1
     const before1 = applyTurn(t4, 0, [], 5).state;
     assert.equal(activeSeat(before1), 0);
     const t5 = applyTurn(before1, 0, [], 6);
     assert.equal(activeSeat(t5.state), 1);
-    assert.equal(t5.state.seats[1]!.cash, 2);
+    assert.equal(t5.state.seats[1]!.cash, 1);
     assert.equal(t5.state.seats[1]!.arrears, 0);
     const interestEv = t5.events.find((e) => e.type === "ledgerChanged" && e.reason === "interest");
     assert.ok(interestEv && interestEv.type === "ledgerChanged");
-    assert.equal(interestEv.cashDelta, -4);
+    assert.equal(interestEv.cashDelta, -5);
     assert.equal(interestEv.arrearsDelta, -2);
 
     // Arrears with 0 bonds still get paid down from cash at turn open
     const zeroBondArrears = clone(t5.state);
+    zeroBondArrears.towns[zeroBondArrears.seats[0]!.homeCityId] = { owner: 0, improvement: "depot" };
     zeroBondArrears.seats[0]!.bonds = 0;
     zeroBondArrears.seats[0]!.arrears = 2;
     zeroBondArrears.seats[0]!.cash = 3;
@@ -769,7 +791,7 @@ describe("Package 3: rules engine", () => {
     assert.equal(repaid.state.seats[1]!.cash, 0);
   });
 
-  it("draws 6 local + 3 unique regional contracts in template order each round and plays a full active 16-round game deterministically", () => {
+  it("draws 6 local + 6 regional in spring and 6 regional in other seasons, playing a full 16-round game deterministically", () => {
     function playFullGame(seed: number) {
       let state = createGame({ seatCount: 4 }, seed);
       const rng = new XorShift32(seed ^ 0x9e3779b9);
@@ -778,15 +800,20 @@ describe("Package 3: rules engine", () => {
       while (!isOver(state)) {
         const seat = activeSeat(state)!;
         // Verify contract structure every turn
-        assert.equal(state.contracts.length, 9);
-        for (let i = 0; i < 6; i++) {
+        const isSpring = state.season === "spring";
+        const localCount = isSpring ? 6 : 0;
+        assert.equal(state.contracts.length, localCount + 6);
+        for (let i = 0; i < localCount; i++) {
           assert.equal(state.contracts[i]!.templateIndex, i);
           assert.equal(state.contracts[i]!.id, `${state.round}~${i}`);
         }
-        assert.ok(state.contracts[6]!.templateIndex >= 6);
-        assert.ok(state.contracts[6]!.templateIndex < state.contracts[7]!.templateIndex);
-        assert.ok(state.contracts[7]!.templateIndex < state.contracts[8]!.templateIndex);
-        assert.ok(state.contracts[8]!.templateIndex <= 15);
+        for (let j = localCount; j < state.contracts.length; j++) {
+          assert.ok(state.contracts[j]!.templateIndex >= 6);
+          assert.ok(state.contracts[j]!.templateIndex <= 21);
+          if (j > localCount) {
+            assert.ok(state.contracts[j - 1]!.templateIndex < state.contracts[j]!.templateIndex);
+          }
+        }
 
         const chosen: Action[] = [];
         let draftState = state;
@@ -844,10 +871,10 @@ describe("Package 3: rules engine", () => {
       state.towns[s.homeCityId] = { owner: s.seat, improvement: "office" };
     }
 
-    // Seat 0: cash 20, owns both lanes of north_platte~omaha (counts Omaha 4 + North Platte 2 = 6 ONCE!),
-    //   plus winter-closed H edge pueblo~raton_pass#1 (counts Pueblo 2 even in winter & disconnected!),
+    // Seat 0: cash 20, owns both lanes of north_platte~omaha (counts Omaha 5 + North Platte 3 = 8 ONCE!),
+    //   plus winter-closed H edge pueblo~raton_pass#1 (counts Pueblo 4 even in winter & disconnected!),
     //   home office (1) + depot at denver (2) + grain_elevator at pueblo (3) = 6 townLevels,
-    //   1 bond (-5), 2 arrears (-2) => total = 20 + 8 + 6 - 5 - 2 = 27
+    //   1 bond (-5), 2 arrears (-2) => total = 20 + 12 + 6 - 5 - 2 = 31
     state.seats[0]!.cash = 20;
     state.seats[0]!.bonds = 1;
     state.seats[0]!.arrears = 2;
@@ -857,8 +884,8 @@ describe("Package 3: rules engine", () => {
     state.towns["denver"] = { owner: 0, improvement: "depot" };
     state.towns["pueblo"] = { owner: 0, improvement: "grain_elevator" };
 
-    // Seat 1: tie with seat 0 at 27 -> cash 26, 0 track (0 cityValue), home office (1), 0 bonds, 0 arrears => 27
-    state.seats[1]!.cash = 26;
+    // Seat 1: tie with seat 0 at 31 -> cash 30, 0 track (0 cityValue), home office (1), 0 bonds, 0 arrears => 31
+    state.seats[1]!.cash = 30;
     state.seats[1]!.bonds = 0;
     state.seats[1]!.arrears = 0;
 
@@ -881,8 +908,8 @@ describe("Package 3: rules engine", () => {
         arrears: st.arrears,
       })),
       [
-        { rank: 1, seat: 0, total: 27, cash: 20, cityValue: 8, townLevels: 6, bondPenalty: 5, arrears: 2 },
-        { rank: 1, seat: 1, total: 27, cash: 26, cityValue: 0, townLevels: 1, bondPenalty: 0, arrears: 0 },
+        { rank: 1, seat: 0, total: 31, cash: 20, cityValue: 12, townLevels: 6, bondPenalty: 5, arrears: 2 },
+        { rank: 1, seat: 1, total: 31, cash: 30, cityValue: 0, townLevels: 1, bondPenalty: 0, arrears: 0 },
         { rank: 3, seat: 2, total: 18, cash: 15, cityValue: 0, townLevels: 3, bondPenalty: 0, arrears: 0 },
       ],
     );

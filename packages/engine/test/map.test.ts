@@ -45,9 +45,18 @@ describe("Package 2: map data", () => {
     }
 
     const expectedValues: Record<number, string[]> = {
-      4: ["omaha", "kansas_city", "san_francisco", "los_angeles"],
-      3: ["fort_worth", "denver", "salt_lake_city", "ogden", "sacramento", "portland", "seattle"],
-      1: ["deadwood", "leadville", "virginia_city", "san_diego"],
+      6: ["los_angeles"],
+      5: ["omaha", "kansas_city", "san_francisco", "denver", "salt_lake_city"],
+      3: [
+        "north_platte",
+        "abilene",
+        "dodge_city",
+        "bismarck",
+        "santa_fe",
+        "virginia_city",
+        "deadwood",
+        "leadville",
+      ],
     };
     const seenSpecial = new Set<string>();
     for (const [valStr, ids] of Object.entries(expectedValues)) {
@@ -59,7 +68,7 @@ describe("Package 2: map data", () => {
     }
     for (const city of CITIES) {
       if (!seenSpecial.has(city.id)) {
-        assert.equal(city.value, 2, `Expected ${city.id} to have value 2`);
+        assert.equal(city.value, 4, `Expected ${city.id} to have value 4`);
       }
     }
   });
@@ -82,11 +91,11 @@ describe("Package 2: map data", () => {
       if (edge.tier === 3) {
         assert.equal(edge.lanes, 1);
         assert.equal(edge.doubleTrack, false);
-        assert.equal(edge.baseCost, 7);
-      } else if (edge.tier === 2) {
         assert.equal(edge.baseCost, 4);
-      } else {
+      } else if (edge.tier === 2) {
         assert.equal(edge.baseCost, 2);
+      } else {
+        assert.equal(edge.baseCost, 1);
       }
     }
 
@@ -96,65 +105,65 @@ describe("Package 2: map data", () => {
       ["omaha", "north_platte", 1, "BP"],
       ["north_platte", "cheyenne", 1, "P"],
       ["cheyenne", "sherman_summit", 3, "H"],
-      ["sherman_summit", "wyoming_junction", 2, ""],
-      ["wyoming_junction", "ogden", 2, ""],
+      ["sherman_summit", "wyoming_junction", 2, "P"],
+      ["wyoming_junction", "ogden", 2, "P"],
       ["ogden", "promontory_summit", 3, "H"],
-      ["promontory_summit", "nevada_junction", 2, ""],
-      ["nevada_junction", "virginia_city", 2, ""],
+      ["promontory_summit", "nevada_junction", 2, "P"],
+      ["nevada_junction", "virginia_city", 2, "P"],
       ["virginia_city", "donner_pass", 3, "H"],
-      ["donner_pass", "sacramento", 2, ""],
+      ["donner_pass", "sacramento", 1, "P"],
       ["sacramento", "san_francisco", 1, "P"],
       // Chain 2
-      ["cheyenne", "denver", 2, ""],
-      ["denver", "pueblo", 2, ""],
+      ["cheyenne", "denver", 2, "P"],
+      ["denver", "pueblo", 2, "P"],
       ["pueblo", "royal_gorge", 3, "H"],
-      ["royal_gorge", "leadville", 2, ""],
+      ["royal_gorge", "leadville", 2, "P"],
       ["leadville", "colorado_junction", 3, "H"],
-      ["colorado_junction", "salt_lake_city", 2, ""],
-      ["salt_lake_city", "ogden", 1, ""],
+      ["colorado_junction", "salt_lake_city", 2, "P"],
+      ["salt_lake_city", "ogden", 1, "P"],
       // Chain 3
       ["wyoming_junction", "south_pass", 3, "HS"],
-      ["south_pass", "salt_lake_city", 2, ""],
+      ["south_pass", "salt_lake_city", 2, "P"],
       // Chain 4
       ["kansas_city", "abilene", 1, "BP"],
       ["abilene", "dodge_city", 1, "P"],
       ["dodge_city", "pueblo", 1, "P"],
       ["pueblo", "raton_pass", 3, "H"],
-      ["raton_pass", "santa_fe", 2, ""],
-      ["santa_fe", "albuquerque", 2, ""],
-      ["albuquerque", "el_paso", 1, "B"],
+      ["raton_pass", "santa_fe", 2, "P"],
+      ["santa_fe", "albuquerque", 2, "P"],
+      ["albuquerque", "el_paso", 2, "BP"],
       // Chain 5
-      ["fort_worth", "dodge_city", 1, "P"],
+      ["fort_worth", "dodge_city", 2, "P"],
       // Chain 6
-      ["fort_worth", "el_paso", 2, ""],
-      ["el_paso", "tucson", 2, ""],
-      ["tucson", "colorado_river_junction", 2, "B"],
-      ["colorado_river_junction", "mojave_junction", 2, ""],
-      ["mojave_junction", "cajon_pass", 3, "H"],
-      ["cajon_pass", "los_angeles", 2, ""],
+      ["fort_worth", "el_paso", 2, "P"],
+      ["el_paso", "tucson", 2, "P"],
+      ["tucson", "colorado_river_junction", 2, "BP"],
+      ["colorado_river_junction", "mojave_junction", 1, "P"],
+      ["mojave_junction", "cajon_pass", 2, ""],
+      ["cajon_pass", "los_angeles", 1, "P"],
       ["los_angeles", "san_diego", 1, "P"],
       // Chain 7
-      ["mojave_junction", "tehachapi_pass", 3, "H"],
-      ["tehachapi_pass", "sacramento", 2, ""],
+      ["mojave_junction", "tehachapi_pass", 2, ""],
+      ["tehachapi_pass", "sacramento", 1, "P"],
       // Chain 8
       ["bismarck", "deadwood", 2, "BL"],
       ["deadwood", "cheyenne", 2, "L"],
       // Chain 9
       ["deadwood", "helena", 2, "L"],
       ["helena", "marias_pass", 3, "H"],
-      ["marias_pass", "spokane", 2, ""],
+      ["marias_pass", "spokane", 2, "P"],
       ["spokane", "stampede_pass", 3, "H"],
-      ["stampede_pass", "seattle", 2, ""],
+      ["stampede_pass", "seattle", 2, "P"],
       // Chain 10
-      ["helena", "boise", 2, ""],
-      ["boise", "columbia_gorge", 2, "B"],
-      ["columbia_gorge", "portland", 2, ""],
-      ["portland", "seattle", 2, "B"],
+      ["helena", "boise", 2, "P"],
+      ["boise", "columbia_gorge", 2, "P"],
+      ["columbia_gorge", "portland", 2, "P"],
+      ["portland", "seattle", 2, "BP"],
       // Chains 11-14
       ["spokane", "columbia_gorge", 2, "B"],
-      ["boise", "nevada_junction", 2, ""],
-      ["north_platte", "bismarck", 2, ""],
-      ["albuquerque", "tucson", 2, ""],
+      ["boise", "nevada_junction", 2, "P"],
+      ["north_platte", "bismarck", 2, "P"],
+      ["albuquerque", "tucson", 2, "P"],
     ];
 
     assert.equal(expectedCorridors.length, 52);
@@ -178,16 +187,16 @@ describe("Package 2: map data", () => {
       }
     }
     assert.equal(EDGE_IDS.length, expectedEdgeCount);
-    assert.equal(WINTER_CLOSED_EDGE_IDS.length, 11);
+    assert.equal(WINTER_CLOSED_EDGE_IDS.length, 9);
   });
 
-  it("verifies all six home/spur starts, all 16 contracts, and the history calendar", () => {
+  it("verifies all six home/spur starts, all 22 contracts, and the history calendar", () => {
     assert.deepEqual(START_PAIRS, [
       { homeCityId: "omaha", spurCityId: "north_platte", spurEdgeId: "north_platte~omaha#1" },
       { homeCityId: "sacramento", spurCityId: "san_francisco", spurEdgeId: "sacramento~san_francisco#1" },
       { homeCityId: "kansas_city", spurCityId: "abilene", spurEdgeId: "abilene~kansas_city#1" },
       { homeCityId: "los_angeles", spurCityId: "san_diego", spurEdgeId: "los_angeles~san_diego#1" },
-      { homeCityId: "fort_worth", spurCityId: "dodge_city", spurEdgeId: "dodge_city~fort_worth#1" },
+      { homeCityId: "fort_worth", spurCityId: "el_paso", spurEdgeId: "el_paso~fort_worth#1" },
       { homeCityId: "portland", spurCityId: "seattle", spurEdgeId: "portland~seattle#1" },
     ]);
 
@@ -201,9 +210,9 @@ describe("Package 2: map data", () => {
       assert.ok(edge.endpoints.includes(pair.spurCityId));
     }
 
-    assert.equal(CONTRACT_TEMPLATES.length, 16);
+    assert.equal(CONTRACT_TEMPLATES.length, 22);
     assert.equal(CONTRACT_TEMPLATES.filter((c) => c.kind === "local").length, 6);
-    assert.equal(CONTRACT_TEMPLATES.filter((c) => c.kind === "regional").length, 10);
+    assert.equal(CONTRACT_TEMPLATES.filter((c) => c.kind === "regional").length, 16);
 
     for (let i = 0; i < CONTRACT_TEMPLATES.length; i++) {
       const c = CONTRACT_TEMPLATES[i]!;

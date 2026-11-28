@@ -23,70 +23,76 @@ Node IDs are lowercase names with words joined by underscores. Each chain below 
 | Pacific Southwest | Sacramento, San Francisco, Los Angeles, San Diego |
 | Pacific Northwest | Spokane, Portland, Seattle |
 
-Tier 1 costs $2, tier 2 costs $4, tier 3 costs $7. `B` adds $2 for a bridge. `H` means winter closure. `P` means two independent lanes. `L` and `S` require the corresponding right-of-way. Each tier 3 link has one lane.
+Tier 1 costs $1, tier 2 costs $2, tier 3 costs $4. `B` adds $1 for a bridge. `H` means winter closure. `P` means two independent lanes. `L` and `S` require the corresponding right-of-way. Each tier 3 link has one lane.
 
 ```text
-Omaha 1BP North Platte 1P Cheyenne 3H Sherman Summit 2 Wyoming Junction 2 Ogden 3H Promontory Summit 2 Nevada Junction 2 Virginia City 3H Donner Pass 2 Sacramento 1P San Francisco
-Cheyenne 2 Denver 2 Pueblo 3H Royal Gorge 2 Leadville 3H Colorado Junction 2 Salt Lake City 1 Ogden
-Wyoming Junction 3HS South Pass 2 Salt Lake City
-Kansas City 1BP Abilene 1P Dodge City 1P Pueblo 3H Raton Pass 2 Santa Fe 2 Albuquerque 1B El Paso
-Fort Worth 1P Dodge City
-Fort Worth 2 El Paso 2 Tucson 2B Colorado River Junction 2 Mojave Junction 3H Cajon Pass 2 Los Angeles 1P San Diego
-Mojave Junction 3H Tehachapi Pass 2 Sacramento
+Omaha 1BP North Platte 1P Cheyenne 3H Sherman Summit 2P Wyoming Junction 2P Ogden 3H Promontory Summit 2P Nevada Junction 2P Virginia City 3H Donner Pass 1P Sacramento 1P San Francisco
+Cheyenne 2P Denver 2P Pueblo 3H Royal Gorge 2P Leadville 3H Colorado Junction 2P Salt Lake City 1P Ogden
+Wyoming Junction 3HS South Pass 2P Salt Lake City
+Kansas City 1BP Abilene 1P Dodge City 1P Pueblo 3H Raton Pass 2P Santa Fe 2P Albuquerque 2BP El Paso
+Fort Worth 2P Dodge City
+Fort Worth 2P El Paso 2P Tucson 2BP Colorado River Junction 1P Mojave Junction 2 Cajon Pass 1P Los Angeles 1P San Diego
+Mojave Junction 2 Tehachapi Pass 1P Sacramento
 Bismarck 2BL Deadwood 2L Cheyenne
-Deadwood 2L Helena 3H Marias Pass 2 Spokane 3H Stampede Pass 2 Seattle
-Helena 2 Boise 2B Columbia Gorge 2 Portland 2B Seattle
+Deadwood 2L Helena 3H Marias Pass 2P Spokane 3H Stampede Pass 2P Seattle
+Helena 2P Boise 2P Columbia Gorge 2P Portland 2BP Seattle
 Spokane 2B Columbia Gorge
-Boise 2 Nevada Junction
-North Platte 2 Bismarck
-Albuquerque 2 Tucson
+Boise 2P Nevada Junction
+North Platte 2P Bismarck
+Albuquerque 2P Tucson
 ```
 
-Give Omaha, Kansas City, San Francisco and Los Angeles city value 4. Give Fort Worth, Denver, Salt Lake City, Ogden, Sacramento, Portland and Seattle value 3. Give Deadwood, Leadville, Virginia City and San Diego value 1. Other cities are worth 2.
+Give Los Angeles city value 6. Give Omaha, Kansas City, San Francisco, Denver and Salt Lake City value 5. Give North Platte, Abilene, Dodge City, Bismarck, Santa Fe, Virginia City, Deadwood and Leadville value 3. Other cities are worth 4.
 
 ## Crews, track and towns
 
-1. Each seat starts with $20, zero bonds and arrears, two crews at home, a home Office and an owned lane 1 spur. Take the first N home/spur pairs and shuffle their assignment to seats. The pairs in order are Omaha/North Platte, Sacramento/San Francisco, Kansas City/Abilene, Los Angeles/San Diego, Fort Worth/Dodge City and Portland/Seattle. Crew IDs are 0 and 1 within a seat.
+1. Each seat starts with $5, zero bonds and arrears, two crews at home, a home Office and an owned lane 1 spur. Take the first N home/spur pairs and shuffle their assignment to seats. The pairs in order are Omaha/North Platte, Sacramento/San Francisco, Kansas City/Abilene, Los Angeles/San Diego, Fort Worth/El Paso and Portland/Seattle. Crew IDs are 0 and 1 within a seat.
 2. `Move(crewId, edgePath)` moves one own crew along one or two consecutive open segments, starting at its current node. A two-segment path may visit each node at most once. Crews can cross open built and unbuilt segments and share nodes. Winter closures apply to survey routes and track.
 3. `Build(crewId, edgeId)` requires an own crew at an endpoint of an open, unowned segment. Pay the gross price, own the segment and move the crew across. The first completed build claims the lane for the game. Any seat (including the owner of the other lane) can build an open unowned lane on a double-track corridor, or take another route. All completed track is open to freight when weather permits. Use of a rival's segment costs $1 in freight tolls. Crew movement is free.
 4. `L` and `S` mark prototype routes through Lakota treaty and unceded lands and Eastern Shoshone lands. Building on a marked route costs an additional $2 paid out of the game as a right-of-way fee. The building crew (`crewId`) must have started the turn at that endpoint (non-moving earlier actions in the same turn preserve eligibility; another crew's starting position does not). Its earlier arrival gives notice in replay. The mapped corridors are the only available construction sites. The prototype overlays and fees are game abstractions pending cultural review.
-5. `Develop(townId, improvement)` requires an own crew in that city. Establish an Office for $2 in an unowned city with at least one open segment of your own incident to it. An Office can become a Depot for $3, then a Grain Elevator or Freight Yard for $4; upgrading an already-owned town requires only an own crew in that city, ownership at the prior level, and cash. Each city has one owner and one branch. Only its owner can upgrade it. The first seat to develop an Office keeps it for the game. A home Office is reserved for its seat and can use the same build tree.
-6. At the start of a seat's turn, its home and its other towns with an open owned incident segment earn rent. An Office pays $1 and a Depot or either level 3 building pays $2. A town's freight upgrade applies to that seat's eligible shipments even in a turn where that town pays no rent.
+5. `Develop(townId, improvement)` requires an own crew in that city. Establish an Office for $2 in an unowned city with at least one open segment of your own incident to it. An Office can become a Depot for $3, then a Grain Elevator or Freight Yard for $3; upgrading an already-owned town requires only an own crew in that city, ownership at the prior level, and cash. Each city has one owner and one branch. Only its owner can upgrade it. The first seat to develop an Office keeps it for the game. A home Office is reserved for its seat and can use the same build tree.
+6. At the start of a seat's turn, its home and its other towns with an open owned incident segment earn rent. An Office pays $0, and a Depot, Grain Elevator or Freight Yard pays $1. A town's freight upgrade applies to that seat's eligible shipments even in a turn where that town pays no rent.
 
 ## Contracts and seasons
 
-Publish the six local contracts and three drawn without replacement from the regional list at the start of each round. Shuffle the regional list and take its first three. Each contract is usable once in its round. Contract IDs join the round index and zero-based template index with `~`, with local templates first. Publish the selected IDs in template order.
+At the start of each round, shuffle the regional list and take its first six. In spring rounds, also publish the six local contracts; summer, fall and winter rounds publish only the six regional contracts. Each contract is usable once in its round. Contract IDs join the round index and zero-based template index with `~`, with local templates first. Publish the selected IDs in template order.
 
 | Local contracts | Cargo and base payout |
 | --- | --- |
 | Omaha to North Platte | grain $2 |
 | Sacramento to San Francisco | mail $2 |
-| Kansas City to Abilene | cattle $3 |
+| Kansas City to Abilene | cattle $2 |
 | Los Angeles to San Diego | mail $2 |
-| Fort Worth to Dodge City | cattle $3 |
+| Fort Worth to El Paso | cattle $2 |
 | Portland to Seattle | timber $2 |
 
 Regional contracts in index order, with cargo and base payout.
 
 ```text
+North Platte -> Denver, grain 7
+North Platte -> Ogden, grain 10
+Bismarck -> Deadwood, mail 8
 Abilene -> Denver, grain 7
-North Platte -> Ogden, grain 9
-Dodge City -> Pueblo, cattle 6
-Tucson -> Los Angeles, mail 8
-Sacramento -> Virginia City, supplies 7
-Pueblo -> Leadville, supplies 7
-Bismarck -> Deadwood, mail 6
-Boise -> Portland, timber 8
-Spokane -> Seattle, timber 7
-Ogden -> San Francisco, mail 12
+Dodge City -> Santa Fe, cattle 9
+Pueblo -> Leadville, supplies 8
+Fort Worth -> Santa Fe, cattle 13
+San Diego -> Tucson, mail 15
+Los Angeles -> Sacramento, supplies 13
+Los Angeles -> El Paso, mail 15
+Sacramento -> Virginia City, supplies 12
+Sacramento -> Boise, timber 13
+Ogden -> San Francisco, mail 16
+Boise -> Portland, timber 10
+Spokane -> Seattle, timber 10
+Helena -> Spokane, supplies 10
 ```
 
-1. `Ship(contractId)` requires an unfulfilled contract and an owned town or open owned segment at either terminal. Route on open built track from origin to destination. Minimize tolls, then segment count, then edge ID sequence. The shipper must afford the tolls before the payout. Credit each owner $1 per rival segment used and the shipper the full adjusted payout. Add $1 once if either terminal has the shipper's Grain Elevator for grain or Freight Yard for any other cargo.
+1. `Ship(contractId)` requires an unfulfilled contract and an owned town or open owned segment at either terminal. Route on open built track from origin to destination. Minimize tolls, then segment count, then edge ID sequence. The shipper must afford the tolls before the payout. Credit each owner $1 per rival segment used and the shipper the full adjusted payout. Add $2 once if either terminal has the shipper's Grain Elevator for grain or Freight Yard for any other cargo.
 2. Spring floods add $2 to the build price of a bridge. Summer drought subtracts $2 from cattle payouts. Fall harvest adds $2 to grain payouts. Winter closes `H` segments to movement, building and shipping. Apply the same rules in each chapter.
 
 ## Debt and standings
 
-1. `IssueBond` earns $5 and creates one $5 bond. Issue at most one per turn and hold at most six. `RepayBond` spends $5 and removes one outstanding bond (allowed whenever the seat holds at least one bond and $5 cash, even with arrears). At turn open, after rent, add $1 interest per two outstanding bonds rounded up to any unpaid interest. Pay as much of that total as cash covers (continuing to pay down remaining arrears even if bonds reach zero). Carry unpaid interest as arrears. Seats play through insolvency.
+1. `IssueBond` earns $5 and creates one $5 bond. Issue at most one per turn and hold at most six. `RepayBond` spends $5 and removes one outstanding bond (allowed whenever the seat holds at least one bond and $5 cash, even with arrears). At turn open, after rent, add $1 interest per outstanding bond to any unpaid interest. Pay as much of that total as cash covers (continuing to pay down remaining arrears even if bonds reach zero). Carry unpaid interest as arrears. Seats play through insolvency.
 2. After the final turn of winter 1893, finish immediately. Score cash plus city values for each city with at least one owned segment incident to it, plus the player's town levels (Office 1, Depot 2, Grain Elevator or Freight Yard 3). Count cities and buildings regardless of weather or connectivity. Subtract $5 per bond and all arrears. Sort by descending score and then seat ID for display. Equal scores share rank using competition ranking (1, 1, 3).
 
 ## Replay events
@@ -105,7 +111,7 @@ Every event is a flat JSON object with envelope fields `type, turn, round, seat,
 | `turnOpened` | nextSeat, nextTurn |
 | `gameEnded` | standings |
 
-Emit each action's map or shipment event before its ledger effects. Ledger reasons are `build`, `rightOfWay`, `develop`, `toll`, `shipment`, `issueBond`, `repayBond`, `rent` and `interest`. For a build, emit construction then right-of-way charges. For shipping emit the shipper's toll debit, owner credits in seat order, then the payout. Omit zero-change ledger events. After actions emit `turnEnded`, followed by `gameEnded` or advancement. On a new round redraw contracts and emit `roundOpened`. Emit `turnOpened` before next-seat rent (as one aggregated `rent` ledger event) and interest. The opening snapshot includes spring context and the first seat's rent (so seat 0 starts with $21 and other seats start with $20 until their first turn opens).
+Emit each action's map or shipment event before its ledger effects. Ledger reasons are `build`, `rightOfWay`, `develop`, `toll`, `shipment`, `issueBond`, `repayBond`, `rent` and `interest`. For a build, emit construction then right-of-way charges. For shipping emit the shipper's toll debit, owner credits in seat order, then the payout. Omit zero-change ledger events. After actions emit `turnEnded`, followed by `gameEnded` or advancement. On a new round redraw contracts and emit `roundOpened`. Emit `turnOpened` before next-seat rent (as one aggregated `rent` ledger event) and interest. The opening snapshot includes spring context and the first seat's opening turn (each seat starts with $5 since a home Office earns $0 rent).
 
 ## Historical context
 

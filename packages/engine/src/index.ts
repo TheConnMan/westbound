@@ -121,9 +121,14 @@ export { XorShift32 } from "./rng.ts";
 export { findBestFreightRoute, type FreightRoute } from "./routing.ts";
 
 export {
+  IMPROVEMENT_COST,
+  IMPROVEMENT_LEVEL,
+  IMPROVEMENT_RENT,
+  UPGRADE_SHIPMENT_BONUS,
   activeSeat,
   applyTurn,
   createGame,
+  getBondInterest,
   getBuildPrice,
   isEdgeOpen,
   isOver,

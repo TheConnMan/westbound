@@ -48,6 +48,7 @@ interface SeatCountStats {
   lastScoreSum: number;
   spreadTopBottomSum: number;
   spreadTopSecondSum: number;
+  finalTrackSum: number;
 }
 
 interface TimingStats {
@@ -115,6 +116,7 @@ function emptyAggregate(): AggregateStats {
       lastScoreSum: 0,
       spreadTopBottomSum: 0,
       spreadTopSecondSum: 0,
+      finalTrackSum: 0,
     };
   }
   const byHome: Record<string, HomeStats> = {};
@@ -173,6 +175,7 @@ function mergeAggregate(target: AggregateStats, part: AggregateStats): void {
     t.lastScoreSum += p.lastScoreSum;
     t.spreadTopBottomSum += p.spreadTopBottomSum;
     t.spreadTopSecondSum += p.spreadTopSecondSum;
+    t.finalTrackSum += p.finalTrackSum;
     for (let s = 0; s < n; s++) {
       t.winsBySeat[s]! += p.winsBySeat[s]!;
       t.scoreBySeat[s]! += p.scoreBySeat[s]!;
@@ -477,6 +480,11 @@ function simulateRange(masterSeed: number, startGame: number, endGame: number): 
     scStats.lastScoreSum += lastTotal;
     scStats.spreadTopBottomSum += spread;
     scStats.spreadTopSecondSum += winnerTotal - runnerUpTotal;
+    let finalTracks = 0;
+    for (let e = 0; e < EDGE_IDS.length; e++) {
+      if (state.trackOwners[EDGE_IDS[e]!] !== null) finalTracks++;
+    }
+    scStats.finalTrackSum += finalTracks;
     stats.spreads.push(spread);
 
     let gameDistressed = false;
@@ -698,6 +706,24 @@ function formatReport(stats: AggregateStats, opts: SimOptions, elapsedMs: number
 
   // Town and track growth per round
   lines.push("## Town & Track Growth per Round");
+  const seatTrackParts: string[] = [];
+  let tracks46 = 0;
+  let seats46 = 0;
+  for (let n = 2; n <= 6; n++) {
+    const sc = stats.bySeatCount[n]!;
+    if (sc.games === 0) continue;
+    const perSeat = sc.finalTrackSum / (sc.games * n);
+    seatTrackParts.push(`${n}p: ${perSeat.toFixed(2)}`);
+    if (n >= 4) {
+      tracks46 += sc.finalTrackSum;
+      seats46 += sc.games * n;
+    }
+  }
+  const avg46 = seats46 > 0 ? tracks46 / seats46 : 0;
+  lines.push(
+    `- Final tracks / seat by table size: ${seatTrackParts.join(", ")} (4–6 seat avg: ${avg46.toFixed(2)})`,
+  );
+  lines.push("");
   lines.push("| Round | Avg Total Tracks | Tracks / Seat | Avg Owned Towns | Avg Town Levels | Town Levels / Seat |");
   lines.push("| ---: | ---: | ---: | ---: | ---: | ---: |");
   for (let r = 0; r < TOTAL_ROUNDS; r++) {
