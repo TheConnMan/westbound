@@ -14,7 +14,7 @@ The game is an original work in the rail-building and campaign-strategy genres. 
 
 1. Turns are sequential: one seat acts at a time, in seat order, the starting seat rotating each season. AI seats take their turn immediately on the server. Watching other seats' turns replay as papercraft animation is the core moment of the game.
 2. Rules run on a node and segment graph: cities plus pass and junction nodes, joined by segments with a terrain tier. Regions are drawn as terrain dressing and may carry scoring; hexes carry no rules.
-3. Server: one Durable Object per game (seats, turn log, snapshots, alarm for turn deadlines and reminders, WebSocket Hibernation) plus one directory Durable Object for accounts, sessions, lobby tokens and the per-user game index. Auth and invites are lifted from ~/git/theconnman/fourward (`worker/fourward-data.ts`), generalized to N seats with one reusable lobby link per game. Seats can be human or AI and swap when a human drops.
+3. Server: one Durable Object per game (seats, turn log, snapshots, alarm for turn deadlines and reminders, WebSocket Hibernation) plus one directory Durable Object for accounts, sessions, lobby tokens and the per-user game index. Auth and invites are adapted from the fourward repo (`worker/fourward-data.ts`), generalized to N seats with one reusable lobby link per game. Seats can be human or AI and swap when a human drops.
 4. Client: plain Vite plus three.js (no React, no shadcn), papercraft kit from https://github.com/xikhar/papercraft (MIT) vendored under `client/vendor/papercraft/`, a thin DOM overlay in the kit's paper UI style. Render on demand.
 5. The engine is pure: `applyTurn(state, seat, actions, seed) -> { state, events }`. The events are what the client animates; server, client replay and bots share it.
 6. Versioned schema migrations in every Durable Object from the first commit.
@@ -23,9 +23,13 @@ The game is an original work in the rail-building and campaign-strategy genres. 
 
 Hexagonal. `packages/engine/` is the domain: map data, state, action validation, turn application, scoring, bots. It imports no framework, network, storage or Cloudflare code. `server/` holds the Worker and Durable Object adapters; it depends on the engine only through a `GameRules` port so the sync layer can be tested with a fake game. `client/` holds the three.js and DOM adapters. Each composition root (Worker entry, client main) is the only place that wires ports to adapters. Every driven port has a fake adapter for tests.
 
+## Scope
+
+Start simple, playtest, then add depth. v1 is the map graph, crews that move and lay track, towns you develop with a small build tree, contracts and income, seasons with one or two simple effects each, debt, a fixed end with scoring, and basic free-text chat between human seats. Agents, injunctions, charters, rate wars, structured deals and LLM chat for AI seats are later work, added only after playtests show they are needed.
+
 ## Git
 
-Local only for now; do not add a remote or push until Brian picks one. The main thread commits to `main`. Feature work happens on branches in worktrees (`git worktree add -b <feature> ../westbound-<feature> main`) and the main thread merges.
+Public repo at github.com/TheConnMan/westbound. Local merge mode: feature work happens on branches in worktrees (`git worktree add -b <feature> ../westbound-<feature> main`), the main thread reviews and merges them on the host, and pushes `main` after the full suite passes. Because the repo is public, never write home directory paths, hostnames, usernames, tailnet addresses or host-only tool names into any file; scratch output goes outside the repo.
 
 ## Tests
 
