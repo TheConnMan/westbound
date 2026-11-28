@@ -51,3 +51,68 @@ Headless Chrome without a GPU renders through SwiftShader, so build and frame ti
 4. `mock/ui.js` is the paper overlay: season and turn line, the "since your last turn" sheet, the action cards.
 5. `mock/harness.js` is the kit's popup-3d harness with a DPR cap, render on demand and draw call stats added.
 6. `mock/bake.js` is the static board baker.
+
+# Westbound client: the board
+
+`src/board/` is the real game board, built with Vite and three.js r187 (no framework) on the same papercraft kit and the
+look the mock fixed. It covers the whole map from the rules' chain block, takes a view model from the client, replays
+engine events and draws drafts.
+
+## Run
+
+```sh
+cd client
+npm install
+npm run dev              # Vite dev server; open /board.html
+npm run build            # builds the demo into dist/
+npm run test:board <outDir> [--chrome=/usr/bin/google-chrome] [--budget=150] [--only=phone-autumn,metrics]
+```
+
+`board.html` is the demo. It loads `src/board/fixtures/replay.json` (fall and winter 1867 for three seats, every replay
+event type) and takes query flags: `season=spring|summer|autumn|fall|winter`, `phone`, `noreplay`, `sketch` (a draft
+with pencil and printed costs), `reduced` (reduced motion), `capture` (no autoplay; tests drive the clock through
+`window.__demo`) and `noui`.
+
+`test:board` serves `dist/` (building it when missing), captures phone (390x844) and desktop (1440x900) stills with
+playwright-core and a system Chrome (`--chrome`, then `$CHROME`, then `/usr/bin/google-chrome`), and writes
+`metrics.json`: draw calls for every still, the maximum over every sampled frame of the fixture replay, the settled
+board after it, live frame time and idle frames. It exits non-zero when any of those exceeds the budget (150 draw
+calls). Headless Chrome renders through SwiftShader, so frame times are indicative only; draw calls are exact.
+
+## API
+
+```js
+import { createBoard } from './src/board/board.js';
+const board = await createBoard(container, { phone, state, reducedMotion, onEvent(ev, vm), onTap(hit, x, y) });
+board.setState({ season, closedEdgeIds, seats: [{ seat, name }], track: [{ edgeId, owner }],
+                 towns: [{ townId, owner, improvement }], crews: [{ owner, crewId, nodeId }] });
+await board.play(events);      // replay events; resolves { timeline, vm } when settled
+board.skip();                  // jump the running replay to its settled end
+board.sketch([{ type: 'Build', crewId, edgeId, cost }, { type: 'Move', crewId, edgePath, cost },
+              { type: 'Develop', townId, improvement, cost }, { type: 'Ship', contractId, edgeIds, payout }], { seat });
+board.clearSketch(); await board.commitSketch();
+board.pick(x, y);              // { kind: 'crew', owner, crewId, nodeId } | { kind: 'node', nodeId, name } | { kind: 'edge', edgeId, owner, closed } | null
+board.onTap(fn);               // returns an unsubscribe function
+board.highlight({ nodeIds, edgeIds }); board.highlight(null);
+board.flyTo(nodeIdOrXZ, dist); board.focusSeat(seat); board.overview();
+board.reducedMotion = true;    // camera cuts, pieces stand without springing
+board.stats(); board.dispose();
+```
+
+Improvements are `office`, `depot`, `grainElevator` and `freightYard`; a town adds cards as it grows. Seasons are
+`spring`, `summer`, `autumn` (or `fall`) and `winter`. Every seat has a colour and a printed shape (pennant cut,
+emblem, tie pattern), see `palette.js`.
+
+## Files
+
+1. `topology.js` is generated from `docs/RULES.md` by `scripts/gen-topology.mjs`. It is the file to swap for the rules
+   engine's topology export.
+2. `layout.js` holds the presentation coordinates for every node and the geography (rivers, lakes, ranges, patches,
+   labels, the Lakota and Eastern Shoshone overlays). `map.js` turns topology and layout into lanes and bridges.
+3. `palette.js` holds the four season palettes and lights and the six seat styles. `pieces.js` holds every card's
+   outline and painter.
+4. `ground.js` prints the plat; `scenery.js` places the season's standing cards; `bake.js` merges cards into atlas
+   pages and chunked meshes.
+5. `stage.js` is the renderer, light, lens, camera controller, clock and sound. `state.js` keeps the pieces that
+   follow the view model; `overlay.js` prints track, closures, highlights and sketches as ribbons; `replay.js` turns
+   events into beats; `board.js` is the public module; `demo.js` drives `board.html`.
