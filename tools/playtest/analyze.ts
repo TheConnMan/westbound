@@ -278,7 +278,8 @@ export function replayAndAnalyze(
     const timing = timings.get(turn.turn);
     const line = narrate(state, turn, result.events);
     const completedAt = turn.completedAt;
-    const gapMs = completedAt !== null && previousAt !== null ? completedAt - previousAt : null;
+    // Games created before creation times were recorded can carry an opening time later than their first turn.
+    const gapMs = completedAt !== null && previousAt !== null && completedAt >= previousAt ? completedAt - previousAt : null;
     if (completedAt !== null) previousAt = completedAt;
     lines.push(line);
     reports.push({

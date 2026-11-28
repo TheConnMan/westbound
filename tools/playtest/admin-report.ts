@@ -196,7 +196,7 @@ async function reportGame(base: string, token: string, gameId: string, outDir: s
     }
     const openedAt = listed && listed.createdAt > 0 ? listed.createdAt : null;
     const analysis = replayAndAnalyze(opening, feed.turns, new Map(), openedAt);
-    const latest = asGameState(snapshotState(await adminGet(base, token, `/api/admin/games/${gameId}/snapshot`)));
+    const latest = asGameState(snapshotState(await adminGet(base, token, `/api/admin/games/${gameId}/snapshot?turn=${feed.latestTurn}`)));
     const replayed = JSON.parse(JSON.stringify(analysis.finalState)) as unknown;
     const serverState = JSON.parse(JSON.stringify(latest)) as unknown;
     if (canonical(replayed) !== canonical(serverState)) {

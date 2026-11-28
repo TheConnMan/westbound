@@ -28,11 +28,12 @@ function runtime(secret: string | undefined): Env {
 
 function callAdmin(
   path: string,
-  options: { secret?: string | undefined; token?: string; method?: string; ip?: string } = {},
+  options: { secret?: string | undefined; token?: string; method?: string; ip?: string; cookie?: string } = {},
 ) {
   const method = options.method ?? "GET";
   const headers = new Headers({ "X-Test-Client-IP": options.ip ?? "192.0.2.80" });
   if (options.token !== undefined) headers.set("Authorization", `Bearer ${options.token}`);
+  if (options.cookie !== undefined) headers.set("Cookie", options.cookie);
   if (method !== "GET" && method !== "HEAD") headers.set("Origin", origin);
   return worker.fetch(new Request(`${origin}${path}`, { method, headers }), runtime(options.secret));
 }
@@ -63,7 +64,7 @@ describe("admin reads", () => {
       expect(response.status).toBe(404);
       expect(await response.json()).toEqual({ code: "not_found", error: "Not found" });
     }
-    const cookieOnly = await callAdmin(`/api/admin/games/${game.id}/events`, { secret: SECRET, ip: "192.0.2.72" });
+    const cookieOnly = await callAdmin(`/api/admin/games/${game.id}/events`, { secret: SECRET, ip: "192.0.2.72", cookie: host.cookie });
     expect(cookieOnly.status).toBe(404);
   });
 

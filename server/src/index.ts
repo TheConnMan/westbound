@@ -121,6 +121,8 @@ async function forwardAdmin(request: Request, env: Env, id: string, target: "/ev
 async function admin(request: Request, env: Env): Promise<Response> {
   const secret = adminSecret(env);
   if (!secret) return notFound();
+  // Headerless probes never reach the Directory, so scans cost no storage writes.
+  if (!presentedBearer(request)) return notFound();
   const limit = await directory(env).allowAdminRequest(requestClientIp(request, env.CLIENT_IP_HEADER));
   if (!limit.ok) throw new ApiError(limit.status, limit.code, limit.error);
   if (!await tokensMatch(presentedBearer(request), secret)) return notFound();
