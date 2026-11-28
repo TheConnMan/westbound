@@ -16,6 +16,12 @@ Set the Worker secret `ADMIN_TOKEN` to a long random string to open the read-onl
 
 The `GameRules` and `Notifier` ports live in `src/domain/ports.ts`, and `ChatResponder`, `ChatCompletionClient`, and `ChatBudget` live in `src/domain/chat.ts`. The Worker composition root in `src/index.ts` wires the Westbound rules engine (`westboundRules`), VAPID notifier, and either `AiChatResponder` (backed by `AnthropicChatClient` and the Directory quota) or `noopChatResponder`.
 
+## Deploying
+
+`npm run deploy:preview` from the repo root deploys the Worker, which owns the Durable Objects and also serves the client on its workers.dev hostname. Set `WESTBOUND_PUBLIC_ORIGIN` to the origin players use, because the Worker rejects writes and sockets from any other origin.
+
+A custom domain whose DNS lives outside Cloudflare cannot point at a Worker directly, so it points at the Pages project in `site/`. `npm run deploy:site` builds the client and deploys it with `site/_worker.js`, which serves the static files and forwards `/api/*` and `/ws/*` to the Worker over a service binding. When the custom domain is the public origin, deploy the Worker with `WESTBOUND_PUBLIC_ORIGIN` set to it; the workers.dev hostname then serves pages but rejects writes.
+
 ## API
 
 JSON writes have a 16 KiB limit. Responses use JSON except for WebSocket upgrades. Errors use `{ code, error }`. Authenticated routes accept the Secure, HttpOnly, SameSite=Lax `westbound_session` cookie or a bearer session token. The cookie value is the bearer token.

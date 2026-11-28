@@ -1,0 +1,8 @@
+{
+  // Cloudflare Pages project that serves the client on a custom domain whose DNS lives outside Cloudflare.
+  // `npm run deploy:site` stages client/dist plus _worker.js into site/dist and deploys it.
+  "name": "westbound-site",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-08-15",
+  "services": [{ "binding": "API", "service": "westbound" }]
+}
