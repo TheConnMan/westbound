@@ -16,7 +16,7 @@ const BENCH_MS = 8000, WINDOW = 120, GATE_CALLS = 150, GATE_MEDIAN_MS = 33;
 const BIN = 0.25, BINS = 1600;     // session histogram: 0.25 ms bins up to 400 ms (worst is kept exactly)
 
 const CSS = `
-.wb-perf { position: fixed; left: 8px; top: calc(env(safe-area-inset-top, 0px) + 96px); z-index: 30; width: 232px; max-width: calc(100vw - 16px); padding: 7px 10px 8px;
+.wb-perf { position: fixed; left: 8px; top: calc(env(safe-area-inset-top, 0px) + 124px); z-index: 30; width: 232px; max-width: calc(100vw - 16px); padding: 7px 10px 8px;
   font: 11px/1.3 Georgia, 'Times New Roman', serif; color: #4a3122; background: #f1e7cf; border-radius: 3px 5px 4px 6px; transform: rotate(-.5deg);
   box-shadow: 0 0 0 1px rgb(74 49 34 / .7), 1px 2px 1.5px rgb(74 44 30 / .45), 5px 8px 14px rgb(74 44 30 / .22); pointer-events: auto; font-variant-numeric: tabular-nums; }
 .wb-perf * { box-sizing: border-box; }
