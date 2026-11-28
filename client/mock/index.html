@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Westbound look mock</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2a1a12; }
+  canvas { display: block; touch-action: none; }
+</style>
+<!-- three is pinned to the release the papercraft kit expects (r187); "papercraft/" maps to the vendored kit -->
+<script type="importmap">{ "imports": { "three": "../node_modules/three/build/three.module.js", "papercraft/": "../vendor/papercraft/" } }</script>
+</head>
+<body>
+<script type="module" src="./scene.js"></script>
+</body>
+</html>
