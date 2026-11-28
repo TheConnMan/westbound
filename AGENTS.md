@@ -25,7 +25,7 @@ Hexagonal. `packages/engine/` is the domain: map data, state, action validation,
 
 ## Scope
 
-Start simple, playtest, then add depth. v1 is the map graph, crews that move and lay track, towns you develop with a small build tree, contracts and income, seasons with one or two simple effects each, debt, a fixed end with scoring, and basic free-text chat between human seats. Agents, injunctions, charters, rate wars, structured deals and LLM chat for AI seats are later work, added only after playtests show they are needed.
+Start simple, playtest, then add depth. v1 is the map graph, crews that move and lay track, towns you develop with a small build tree, contracts and income, seasons with one or two simple effects each, debt, a fixed end with scoring, and basic free-text chat between human seats. Agents, injunctions, charters, rate wars, and structured deals are later work, added only after playtests show they are needed. LLM chat for AI seats is a stretch for v1: build it right after human chat if it stays small (an LLM behind the server's `ChatResponder` port, replies grounded in public game state and the bot's real next actions, with a spend cap and the key as a Worker secret); otherwise it waits.
 
 ## Git
 
