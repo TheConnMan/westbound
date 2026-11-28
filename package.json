@@ -1,0 +1,16 @@
+{
+  "name": "westbound",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:contracts": "node --test packages/engine/test/contracts.test.ts",
+    "test:map": "node --test packages/engine/test/map.test.ts",
+    "test:engine": "node --test packages/engine/test/engine.test.ts",
+    "test": "node --test packages/engine/test/contracts.test.ts packages/engine/test/map.test.ts packages/engine/test/engine.test.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
