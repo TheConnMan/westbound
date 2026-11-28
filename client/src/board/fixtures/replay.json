@@ -1,0 +1,435 @@
+{
+ "note": "Fixture replay: fall and winter of 1867 for three seats, covering every replay event type. The calendar is compressed: gameEnded follows round 3 so the fixture shows it.",
+ "seats": [
+  {
+   "seat": 0,
+   "name": "Platte Valley Line"
+  },
+  {
+   "seat": 1,
+   "name": "Sierra and Bay"
+  },
+  {
+   "seat": 2,
+   "name": "Kaw Valley Rail"
+  }
+ ],
+ "state": {
+  "season": "fall",
+  "closedEdgeIds": [],
+  "seats": [
+   {
+    "seat": 0,
+    "name": "Platte Valley Line"
+   },
+   {
+    "seat": 1,
+    "name": "Sierra and Bay"
+   },
+   {
+    "seat": 2,
+    "name": "Kaw Valley Rail"
+   }
+  ],
+  "track": [
+   {
+    "edgeId": "north_platte~omaha#1",
+    "owner": 0
+   },
+   {
+    "edgeId": "cheyenne~north_platte#1",
+    "owner": 0
+   },
+   {
+    "edgeId": "sacramento~san_francisco#1",
+    "owner": 1
+   },
+   {
+    "edgeId": "donner_pass~sacramento#1",
+    "owner": 1
+   },
+   {
+    "edgeId": "abilene~kansas_city#1",
+    "owner": 2
+   },
+   {
+    "edgeId": "abilene~dodge_city#1",
+    "owner": 2
+   }
+  ],
+  "towns": [
+   {
+    "townId": "omaha",
+    "owner": 0,
+    "improvement": "depot"
+   },
+   {
+    "townId": "north_platte",
+    "owner": 0,
+    "improvement": "office"
+   },
+   {
+    "townId": "sacramento",
+    "owner": 1,
+    "improvement": "depot"
+   },
+   {
+    "townId": "san_francisco",
+    "owner": 1,
+    "improvement": "office"
+   },
+   {
+    "townId": "kansas_city",
+    "owner": 2,
+    "improvement": "depot"
+   },
+   {
+    "townId": "abilene",
+    "owner": 2,
+    "improvement": "office"
+   }
+  ],
+  "crews": [
+   {
+    "owner": 0,
+    "crewId": 0,
+    "nodeId": "cheyenne"
+   },
+   {
+    "owner": 0,
+    "crewId": 1,
+    "nodeId": "north_platte"
+   },
+   {
+    "owner": 1,
+    "crewId": 0,
+    "nodeId": "donner_pass"
+   },
+   {
+    "owner": 1,
+    "crewId": 1,
+    "nodeId": "sacramento"
+   },
+   {
+    "owner": 2,
+    "crewId": 0,
+    "nodeId": "dodge_city"
+   },
+   {
+    "owner": 2,
+    "crewId": 1,
+    "nodeId": "kansas_city"
+   }
+  ]
+ },
+ "events": [
+  {
+   "type": "trackBuilt",
+   "turn": 6,
+   "round": 2,
+   "seat": 0,
+   "owner": 0,
+   "edgeId": "cheyenne~sherman_summit#1",
+   "crewId": 0,
+   "fromNodeId": "cheyenne",
+   "toNodeId": "sherman_summit"
+  },
+  {
+   "type": "ledgerChanged",
+   "turn": 6,
+   "round": 2,
+   "seat": 0,
+   "owner": 0,
+   "cashDelta": -6,
+   "bondDelta": 0,
+   "arrearsDelta": 0,
+   "reason": "build"
+  },
+  {
+   "type": "townDeveloped",
+   "turn": 6,
+   "round": 2,
+   "seat": 0,
+   "townId": "north_platte",
+   "owner": 0,
+   "improvement": "depot",
+   "previousImprovement": "office"
+  },
+  {
+   "type": "ledgerChanged",
+   "turn": 6,
+   "round": 2,
+   "seat": 0,
+   "owner": 0,
+   "cashDelta": -3,
+   "bondDelta": 0,
+   "arrearsDelta": 0,
+   "reason": "develop"
+  },
+  {
+   "type": "turnEnded",
+   "turn": 6,
+   "round": 2,
+   "seat": 0,
+   "actionsUsed": 2
+  },
+  {
+   "type": "turnOpened",
+   "turn": 6,
+   "round": 2,
+   "seat": 0,
+   "nextSeat": 1,
+   "nextTurn": 7
+  },
+  {
+   "type": "ledgerChanged",
+   "turn": 6,
+   "round": 2,
+   "seat": 0,
+   "owner": 1,
+   "cashDelta": 2,
+   "bondDelta": 0,
+   "arrearsDelta": 0,
+   "reason": "rent"
+  },
+  {
+   "type": "trackBuilt",
+   "turn": 7,
+   "round": 2,
+   "seat": 1,
+   "owner": 1,
+   "edgeId": "donner_pass~virginia_city#1",
+   "crewId": 0,
+   "fromNodeId": "donner_pass",
+   "toNodeId": "virginia_city"
+  },
+  {
+   "type": "ledgerChanged",
+   "turn": 7,
+   "round": 2,
+   "seat": 1,
+   "owner": 1,
+   "cashDelta": -6,
+   "bondDelta": 0,
+   "arrearsDelta": 0,
+   "reason": "build"
+  },
+  {
+   "type": "shipmentDelivered",
+   "turn": 7,
+   "round": 2,
+   "seat": 1,
+   "shipper": 1,
+   "contractId": "2~1",
+   "edgeIds": [
+    "sacramento~san_francisco#1"
+   ],
+   "payout": 3,
+   "tolls": []
+  },
+  {
+   "type": "ledgerChanged",
+   "turn": 7,
+   "round": 2,
+   "seat": 1,
+   "owner": 1,
+   "cashDelta": 3,
+   "bondDelta": 0,
+   "arrearsDelta": 0,
+   "reason": "shipment"
+  },
+  {
+   "type": "turnEnded",
+   "turn": 7,
+   "round": 2,
+   "seat": 1,
+   "actionsUsed": 2
+  },
+  {
+   "type": "turnOpened",
+   "turn": 7,
+   "round": 2,
+   "seat": 1,
+   "nextSeat": 2,
+   "nextTurn": 8
+  },
+  {
+   "type": "ledgerChanged",
+   "turn": 7,
+   "round": 2,
+   "seat": 1,
+   "owner": 2,
+   "cashDelta": 3,
+   "bondDelta": 0,
+   "arrearsDelta": 0,
+   "reason": "rent"
+  },
+  {
+   "type": "trackBuilt",
+   "turn": 8,
+   "round": 2,
+   "seat": 2,
+   "owner": 2,
+   "edgeId": "dodge_city~pueblo#1",
+   "crewId": 0,
+   "fromNodeId": "dodge_city",
+   "toNodeId": "pueblo"
+  },
+  {
+   "type": "ledgerChanged",
+   "turn": 8,
+   "round": 2,
+   "seat": 2,
+   "owner": 2,
+   "cashDelta": -3,
+   "bondDelta": 0,
+   "arrearsDelta": 0,
+   "reason": "build"
+  },
+  {
+   "type": "townDeveloped",
+   "turn": 8,
+   "round": 2,
+   "seat": 2,
+   "townId": "kansas_city",
+   "owner": 2,
+   "improvement": "freightYard",
+   "previousImprovement": "depot"
+  },
+  {
+   "type": "ledgerChanged",
+   "turn": 8,
+   "round": 2,
+   "seat": 2,
+   "owner": 2,
+   "cashDelta": -4,
+   "bondDelta": 0,
+   "arrearsDelta": 0,
+   "reason": "develop"
+  },
+  {
+   "type": "turnEnded",
+   "turn": 8,
+   "round": 2,
+   "seat": 2,
+   "actionsUsed": 2
+  },
+  {
+   "type": "roundOpened",
+   "turn": 8,
+   "round": 2,
+   "seat": 2,
+   "roundIndex": 3,
+   "year": 1867,
+   "season": "winter",
+   "contractIds": [
+    "3~0",
+    "3~1",
+    "3~2",
+    "3~3",
+    "3~4",
+    "3~5",
+    "3~7",
+    "3~9",
+    "3~15"
+   ],
+   "closedEdgeIds": [
+    "cheyenne~sherman_summit#1",
+    "ogden~promontory_summit#1",
+    "donner_pass~virginia_city#1",
+    "pueblo~royal_gorge#1",
+    "colorado_junction~leadville#1",
+    "south_pass~wyoming_junction#1",
+    "pueblo~raton_pass#1",
+    "cajon_pass~mojave_junction#1",
+    "mojave_junction~tehachapi_pass#1",
+    "helena~marias_pass#1",
+    "spokane~stampede_pass#1"
+   ],
+   "historyCardIds": []
+  },
+  {
+   "type": "turnOpened",
+   "turn": 8,
+   "round": 2,
+   "seat": 2,
+   "nextSeat": 0,
+   "nextTurn": 9
+  },
+  {
+   "type": "ledgerChanged",
+   "turn": 8,
+   "round": 2,
+   "seat": 2,
+   "owner": 0,
+   "cashDelta": 3,
+   "bondDelta": 0,
+   "arrearsDelta": 0,
+   "reason": "rent"
+  },
+  {
+   "type": "crewMoved",
+   "turn": 9,
+   "round": 3,
+   "seat": 0,
+   "owner": 0,
+   "crewId": 1,
+   "edgeIds": [
+    "cheyenne~north_platte#1"
+   ],
+   "fromNodeId": "north_platte",
+   "toNodeId": "cheyenne"
+  },
+  {
+   "type": "shipmentDelivered",
+   "turn": 9,
+   "round": 3,
+   "seat": 0,
+   "shipper": 0,
+   "contractId": "3~0",
+   "edgeIds": [
+    "north_platte~omaha#1"
+   ],
+   "payout": 2,
+   "tolls": []
+  },
+  {
+   "type": "ledgerChanged",
+   "turn": 9,
+   "round": 3,
+   "seat": 0,
+   "owner": 0,
+   "cashDelta": 2,
+   "bondDelta": 0,
+   "arrearsDelta": 0,
+   "reason": "shipment"
+  },
+  {
+   "type": "turnEnded",
+   "turn": 9,
+   "round": 3,
+   "seat": 0,
+   "actionsUsed": 2
+  },
+  {
+   "type": "gameEnded",
+   "turn": 9,
+   "round": 3,
+   "seat": 0,
+   "standings": [
+    {
+     "seat": 0,
+     "score": 31
+    },
+    {
+     "seat": 2,
+     "score": 27
+    },
+    {
+     "seat": 1,
+     "score": 24
+    }
+   ]
+  }
+ ]
+}
