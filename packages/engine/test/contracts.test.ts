@@ -47,9 +47,9 @@ describe("Package 1: engine and sync contracts", () => {
     assert.equal(isHistoryCardId("promontory"), true);
     assert.equal(isHistoryCardId("unknown_card"), false);
     assert.equal(isContractId("0~0"), true);
-    assert.equal(isContractId("15~15"), true);
+    assert.equal(isContractId("15~21"), true);
     assert.equal(isContractId("16~0"), false);
-    assert.equal(isContractId("0~16"), false);
+    assert.equal(isContractId("0~22"), false);
     assert.equal(isContractId("00~0"), false);
   });
 

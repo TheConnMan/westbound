@@ -39,6 +39,25 @@ export function findBestFreightRoute(
   origin: CityId,
   destination: CityId,
 ): FreightRoute | null {
+  // Fast reject when either terminal has no open built incident track.
+  let originHasBuilt = false;
+  for (const edge of EDGES_BY_NODE[origin]) {
+    if ((state.season !== "winter" || !edge.winterClosed) && state.trackOwners[edge.id] !== null) {
+      originHasBuilt = true;
+      break;
+    }
+  }
+  if (!originHasBuilt) return null;
+
+  let destHasBuilt = false;
+  for (const edge of EDGES_BY_NODE[destination]) {
+    if ((state.season !== "winter" || !edge.winterClosed) && state.trackOwners[edge.id] !== null) {
+      destHasBuilt = true;
+      break;
+    }
+  }
+  if (!destHasBuilt) return null;
+
   const bestByNode = new Map<NodeId, PathEntry>();
   const settled = new Set<NodeId>();
 

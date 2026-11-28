@@ -32,16 +32,38 @@ function parseRules(markdown: string) {
     regions.push({ id: regionId, name: regionName, cityIds });
   }
 
-  // 2. Parse City values line
-  const value4 = ["Omaha", "Kansas City", "San Francisco", "Los Angeles"];
-  const value3 = ["Fort Worth", "Denver", "Salt Lake City", "Ogden", "Sacramento", "Portland", "Seattle"];
-  const value1 = ["Deadwood", "Leadville", "Virginia City", "San Diego"];
-  for (const n of value4) cityMeta.get(toId(n))!.value = 4;
-  for (const n of value3) cityMeta.get(toId(n))!.value = 3;
-  for (const n of value1) cityMeta.get(toId(n))!.value = 1;
+  // 2. Parse City values line from ## Map section
+  const mapSection = markdown.split("## Map")[1]!.split("## Crews, track and towns")[0]!;
+  const otherValMatch = mapSection.match(/Other cities are worth (\d+)\./);
+  if (!otherValMatch) throw new Error("Could not find default city value in docs/RULES.md");
+  const defaultCityValue = Number(otherValMatch[1]!);
+  for (const city of cityMeta.values()) {
+    city.value = defaultCityValue;
+  }
+  const giveRegex = /Give\s+(.+?)\s+(?:city\s+)?value\s+(\d+)\./g;
+  for (const m of mapSection.matchAll(giveRegex)) {
+    const namesPart = m[1]!;
+    const val = Number(m[2]!);
+    const names = namesPart
+      .replace(/\s+and\s+/g, ", ")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const n of names) {
+      const entry = cityMeta.get(toId(n));
+      if (!entry) throw new Error(`Unknown city in value sentence: ${n}`);
+      entry.value = val;
+    }
+  }
+
+  // Parse Tier costs from ## Map section
+  const tierMatch = mapSection.match(/Tier 1 costs \$(\d+),\s*tier 2 costs \$(\d+),\s*tier 3 costs \$(\d+)\./i);
+  if (!tierMatch) throw new Error("Could not find tier costs in docs/RULES.md");
+  const tier1Cost = Number(tierMatch[1]!);
+  const tier2Cost = Number(tierMatch[2]!);
+  const tier3Cost = Number(tierMatch[3]!);
 
   // 3. Parse Chains code block (first ```text block under ## Map)
-  const mapSection = markdown.split("## Map")[1]!.split("## Crews, track and towns")[0]!;
   const chainMatch = mapSection.match(/```text\n([\s\S]*?)\n```/);
   if (!chainMatch) throw new Error("Could not find map chains block in docs/RULES.md");
 
@@ -64,7 +86,7 @@ function parseRules(markdown: string) {
     lanes: 1 | 2;
     endpoints: [string, string];
     tier: 1 | 2 | 3;
-    baseCost: 2 | 4 | 7;
+    baseCost: number;
     bridge: boolean;
     winterClosed: boolean;
     doubleTrack: boolean;
@@ -72,7 +94,7 @@ function parseRules(markdown: string) {
     flags: string[];
   }> = [];
 
-  const tierCostMap: Record<number, 2 | 4 | 7> = { 1: 2, 2: 4, 3: 7 };
+  const tierCostMap: Record<number, number> = { 1: tier1Cost, 2: tier2Cost, 3: tier3Cost };
 
   for (const rawLine of chainMatch[1]!.trim().split("\n")) {
     const line = rawLine.trim();
@@ -145,15 +167,20 @@ function parseRules(markdown: string) {
     }
   }
 
-  // 4. Start pairs (in exact RULES order)
-  const startRaw: Array<[string, string]> = [
-    ["Omaha", "North Platte"],
-    ["Sacramento", "San Francisco"],
-    ["Kansas City", "Abilene"],
-    ["Los Angeles", "San Diego"],
-    ["Fort Worth", "Dodge City"],
-    ["Portland", "Seattle"],
-  ];
+  // 4. Parse start pairs from ## Crews, track and towns
+  const crewsSection = markdown.split("## Crews, track and towns")[1]!.split("## Contracts and seasons")[0]!;
+  const pairsMatch = crewsSection.match(/The pairs in order are\s+(.+?)\./);
+  if (!pairsMatch) throw new Error("Could not find start pairs sentence in docs/RULES.md");
+  const pairStrings = pairsMatch[1]!
+    .replace(/\s+and\s+/g, ", ")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const startRaw: Array<[string, string]> = pairStrings.map((ps) => {
+    const parts = ps.split("/").map((s) => s.trim());
+    if (parts.length !== 2) throw new Error(`Bad start pair: ${ps}`);
+    return [parts[0]!, parts[1]!];
+  });
   const starts = startRaw.map(([homeName, spurEndName]) => {
     const homeCityId = toId(homeName);
     const spurCityId = toId(spurEndName);
@@ -165,8 +192,25 @@ function parseRules(markdown: string) {
     return { homeCityId, spurCityId, spurEdgeId };
   });
 
-  // 5. Parse local contracts table
+  // 5. Parse regional draw count and local contracts table
   const contractsSection = markdown.split("## Contracts and seasons")[1]!.split("## Debt and standings")[0]!;
+  const wordToNum: Record<string, number> = {
+    one: 1,
+    two: 2,
+    three: 3,
+    four: 4,
+    five: 5,
+    six: 6,
+    seven: 7,
+    eight: 8,
+  };
+  const drawMatch = contractsSection.match(/take its first (\w+|\d+)/i);
+  if (!drawMatch) throw new Error("Could not find regional draw count in docs/RULES.md");
+  const regionalDrawCount =
+    wordToNum[drawMatch[1]!.toLowerCase()] ?? Number(drawMatch[1]!);
+  if (!Number.isInteger(regionalDrawCount) || regionalDrawCount < 1) {
+    throw new Error(`Bad regional draw count: ${drawMatch[1]}`);
+  }
   const localTableMatch = contractsSection.match(/\| Local contracts \| Cargo and base payout \|\n\| --- \| --- \|\n([\s\S]*?)\n\n/);
   if (!localTableMatch) throw new Error("Could not find local contracts table");
 
@@ -214,7 +258,17 @@ function parseRules(markdown: string) {
   const sortedCities = sortedNodes.filter((n) => n.kind === "city");
   const sortedEdges = [...edges].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
-  return { regions, sortedNodes, sortedCities, sortedEdges, starts, contractTemplates };
+  const localCount = contractTemplates.filter((c) => c.kind === "local").length;
+  return {
+    regions,
+    sortedNodes,
+    sortedCities,
+    sortedEdges,
+    starts,
+    contractTemplates,
+    localCount,
+    regionalDrawCount,
+  };
 }
 
 const markdown = readFileSync(RULES_PATH, "utf8");
@@ -291,7 +345,7 @@ export interface EdgeDef {
   readonly lanes: 1 | 2;
   readonly endpoints: readonly [NodeId, NodeId];
   readonly tier: 1 | 2 | 3;
-  readonly baseCost: 2 | 4 | 7;
+  readonly baseCost: number;
   readonly bridge: boolean;
   readonly winterClosed: boolean;
   readonly doubleTrack: boolean;
@@ -333,8 +387,8 @@ export const START_PAIRS: readonly StartPairDef[] = ${JSON.stringify(data.starts
 
 export const CONTRACT_TEMPLATES: readonly ContractTemplateDef[] = ${JSON.stringify(data.contractTemplates, null, 2)};
 
-export const LOCAL_CONTRACT_COUNT = 6;
-export const REGIONAL_CONTRACT_DRAW_COUNT = 3;
+export const LOCAL_CONTRACT_COUNT = ${data.localCount};
+export const REGIONAL_CONTRACT_DRAW_COUNT = ${data.regionalDrawCount};
 
 export const ROUND_CALENDAR: readonly RoundCalendarEntry[] = [
   { roundIndex: 0, year: 1867, season: "spring", historyCardIds: ["railroad_workers"] },

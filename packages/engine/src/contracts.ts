@@ -706,7 +706,9 @@ export function validateSnapshot(
     }
   }
 
-  const expectedContractCount = LOCAL_CONTRACT_COUNT + REGIONAL_CONTRACT_DRAW_COUNT;
+  const hasLocalContracts = cal.season === "spring";
+  const localExpected = hasLocalContracts ? LOCAL_CONTRACT_COUNT : 0;
+  const expectedContractCount = localExpected + REGIONAL_CONTRACT_DRAW_COUNT;
   if (!Array.isArray(raw.contracts) || raw.contracts.length !== expectedContractCount) {
     throw new RuleError("BAD_ACTION", `GameState.contracts must have ${expectedContractCount} entries`);
   }
@@ -719,7 +721,7 @@ export function validateSnapshot(
     if (!isInt(entry.templateIndex) || entry.templateIndex < 0 || entry.templateIndex >= CONTRACT_TEMPLATES.length) {
       throw new RuleError("BAD_ACTION", `Invalid templateIndex for contract ${i}`);
     }
-    if (i < LOCAL_CONTRACT_COUNT) {
+    if (i < localExpected) {
       if (entry.templateIndex !== i) {
         throw new RuleError("BAD_ACTION", `Local contract slot ${i} must have templateIndex ${i}`);
       }
