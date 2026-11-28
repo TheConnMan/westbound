@@ -20,7 +20,7 @@ export type View = {
   status: string;
   hostId: string;
   rulesVersion: string;
-  seats: Seat[];
+  seats: (Seat & { displayName: string | null; replayCursor: number })[];
   state: GameState | null;
   scores: ScoreResult | null;
   currentSeat: number | null;

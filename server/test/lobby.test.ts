@@ -250,6 +250,22 @@ describe("Directory and lobby", () => {
       messages: [],
       hasMoreMessages: false,
     });
+    // Migration 3 adds member names and replay cursors to a populated store: old seats read as unnamed at turn 0.
+    const legacyView = (await result<{ game: View }>(await request(`/api/games/${legacyId}`, host))).game;
+    expect(legacyView.seats.map((s) => [s.displayName, s.replayCursor])).toEqual([[null, 0], [null, 0]]);
+    const migrated = await runInDurableObject(games.getByName(legacyId), (_instance, state) =>
+      state.storage.sql.exec<{ version: number }>("SELECT MAX(version) AS version FROM schema_migrations").one().version);
+    expect(migrated).toBe(GAME_MIGRATIONS.length);
+  });
+
+  test("carries each occupant's display name into the seats of the game view", async () => {
+    const named = await register("lobby_named");
+    const { game, inviteUrl } = await create(named, 3, [{ seat: 2 }]);
+    expect(game.seats.map((s) => s.displayName)).toEqual(["lobby_named", null, null]);
+    const joined = await result<{ game: View }>(await request(lobbyPath(inviteUrl!) + "/claim", guest, "POST"));
+    expect(joined.game.seats.map((s) => s.displayName)).toEqual(["lobby_named", "lobby_guest", null]);
+    const seen = (await result<{ game: View }>(await request(gamePath(game), named))).game;
+    expect(seen.seats.map((s) => s.displayName)).toEqual(["lobby_named", "lobby_guest", null]);
   });
 
   test("caps hosted waiting/active games at 10 and rate-limits game creation to 20 per hour", async () => {

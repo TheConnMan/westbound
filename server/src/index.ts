@@ -46,7 +46,7 @@ const GAME_ROUTES: Record<string, string> = {
   "GET view": "/view", "GET snapshot": "/snapshot", "GET events": "/events", "GET poll": "/poll",
   "POST start": "/start", "POST turns": "/turns", "POST reclaim": "/reclaim",
   "GET messages": "/messages", "POST messages": "/messages",
-  "POST lobby": "/lobby", "DELETE lobby": "/lobby",
+  "POST lobby": "/lobby", "DELETE lobby": "/lobby", "POST replay-ack": "/replay-ack",
 };
 
 async function requireSession(request: Request, env: Env) {
@@ -59,8 +59,11 @@ async function requireUser(request: Request, env: Env): Promise<string> {
   return (await requireSession(request, env)).user.id;
 }
 
-async function forward(request: Request, env: Env, id: string, target: string, userId: string | null,
+type Member = { id: string; displayName: string };
+
+async function forward(request: Request, env: Env, id: string, target: string, user: string | Member | null,
   inviteHash: string | null = null, sessionHash: string | null = null) {
+  const userId = typeof user === "string" ? user : user?.id ?? null;
   const url = new URL(request.url);
   url.pathname = target;
   const headers = new Headers();
@@ -70,15 +73,18 @@ async function forward(request: Request, env: Env, id: string, target: string, u
   }
   headers.set("X-Westbound-Game", id);
   if (userId) headers.set("X-Westbound-User", userId);
+  // The seat's display name travels with the requests that seat someone (create and claim). Header values are
+  // ASCII only, so it is percent-encoded.
+  if (user && typeof user !== "string") headers.set("X-Westbound-Display-Name", encodeURIComponent(user.displayName));
   if (inviteHash) headers.set("X-Westbound-Invite-Hash", inviteHash);
   if (sessionHash) headers.set("X-Westbound-Session-Hash", sessionHash);
   return env.GAMES.getByName(id).fetch(new Request(url, { method: request.method, headers, body: await readBoundedBody(request) }));
 }
 
-async function issueInvite(request: Request, env: Env, id: string, userId: string, target: "/create" | "/lobby") {
+async function issueInvite(request: Request, env: Env, id: string, user: string | Member, target: "/create" | "/lobby") {
   const token = randomToken(32);
   const hash = await sha256(token);
-  const response = await forward(request, env, id, target, userId, hash);
+  const response = await forward(request, env, id, target, user, hash);
   if (!response.ok) return response;
   const body = await response.json<{ game: { lobbyOpen: boolean } }>();
   const inviteUrl = body.game.lobbyOpen ? new URL(`/join/${token}`, env.PUBLIC_ORIGIN).href : null;
@@ -102,25 +108,25 @@ async function route(request: Request, env: Env): Promise<Response> {
     return directory(env).fetch(new Request(request.url, { method, headers, body }));
   }
   if (key === "POST /api/games") {
-    const userId = await requireUser(request, env);
-    const allowed = await directory(env).allowGameCreate(userId);
+    const { user } = await requireSession(request, env);
+    const allowed = await directory(env).allowGameCreate(user.id);
     if (!allowed.ok) throw new ApiError(allowed.status, allowed.code, allowed.error);
-    return issueInvite(request, env, crypto.randomUUID(), userId, "/create");
+    return issueInvite(request, env, crypto.randomUUID(), user, "/create");
   }
 
   const invite = /^\/api\/lobbies\/([A-Za-z0-9_-]{43})(\/claim)?$/.exec(pathname);
   if (invite && ((!invite[2] && method === "GET") || (invite[2] && method === "POST"))) {
-    const userId = method === "POST" ? await requireUser(request, env) : null;
+    const claimant = method === "POST" ? (await requireSession(request, env)).user : null;
     const hash = await sha256(invite[1]);
     const id = await directory(env).findLobby(hash);
     if (!id) {
       if (method === "POST") throw new ApiError(409, "lobby_closed", "This lobby link is no longer available");
       return notFound();
     }
-    return forward(request, env, id, method === "POST" ? "/claim" : "/lobby", userId, hash);
+    return forward(request, env, id, method === "POST" ? "/claim" : "/lobby", claimant, hash);
   }
 
-  const gameMatch = /^\/api\/games\/([a-f0-9-]{36})(?:\/([a-z]+))?$/.exec(pathname);
+  const gameMatch = /^\/api\/games\/([a-f0-9-]{36})(?:\/([a-z]+(?:-[a-z]+)?))?$/.exec(pathname);
   const target = gameMatch && GAME_ROUTES[`${method} ${gameMatch[2] ?? "view"}`];
   if (gameMatch && target) {
     const userId = await requireUser(request, env);

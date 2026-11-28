@@ -57,4 +57,7 @@ export const GAME_MIGRATIONS = [`
   CREATE INDEX messages_user_time ON messages(user_id, sent_at);
 `, `
   ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'human';
+`, `
+  CREATE TABLE member_names (user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL);
+  CREATE TABLE replay_cursors (seat INTEGER PRIMARY KEY, turn INTEGER NOT NULL);
 `];

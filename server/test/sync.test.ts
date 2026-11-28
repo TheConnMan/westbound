@@ -281,4 +281,30 @@ describe("Game persistence and sync with the real Westbound engine", () => {
     const replayed = await deriveTurnSeeds(masterSeed, 1, 3);
     expect([replayed.get(1), replayed.get(2), replayed.get(3)]).toEqual([s1, s2, s3]);
   });
+  test("keeps a monotonic replay cursor per seat, written only by that seat's member", async () => {
+    const outsider = await register("sync_outsider");
+    const { game, inviteUrl } = await create(host, 2);
+    await join(inviteUrl!, guest);
+    await result(await submit(game, host, 1, []));
+    await result(await submit(game, guest, 2, []));
+    const ack = (actor: Actor, turn: unknown) => request(gamePath(game, "/replay-ack"), actor, "POST", { turn });
+    const cursors = (v: View) => v.seats.map((s) => s.replayCursor);
+
+    expect(cursors(await view(game, guest))).toEqual([0, 0]);
+    expect(cursors((await result<{ game: View }>(await ack(guest, 1))).game)).toEqual([0, 1]);
+    // Monotonic: an older acknowledgement keeps the later cursor.
+    expect(cursors((await result<{ game: View }>(await ack(guest, 0))).game)).toEqual([0, 1]);
+    expect(cursors((await result<{ game: View }>(await ack(host, 2))).game)).toEqual([2, 1]);
+    // A cursor cannot run ahead of the game, must be a whole turn, and only members may write one.
+    expect(await result(await ack(guest, 3), 400)).toMatchObject({ code: "invalid_request" });
+    await result(await ack(guest, "2"), 400);
+    await result(await ack(guest, -1), 400);
+    await result(await ack(outsider, 1), 404);
+    // Acknowledging does not count as a game change.
+    const before = await view(game, host);
+    await result(await ack(guest, 2));
+    const after = await view(game, host);
+    expect(after.revision).toBe(before.revision);
+    expect(cursors(after)).toEqual([2, 2]);
+  });
 });

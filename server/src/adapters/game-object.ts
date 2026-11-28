@@ -25,6 +25,7 @@ type StoredTurn = { turn: number; round: number; seat: number; kind: TurnRecord[
 type SocketAttachment = { userId: string; sessionHash: string; issuedAt: number };
 
 const PAGE_SIZE = 100;
+const DISPLAY_NAME_LIMIT = 60;
 const PUBLISH_RETRY_MS = 1000;
 const WS_MAX_AGE_MS = 60 * 60 * 1000;
 
@@ -64,6 +65,19 @@ function aiSeatsFrom(value: Json | undefined, seatCount: number): Map<number, st
     aiSeats.set(seat, aiLevel(level));
   }
   return aiSeats;
+}
+
+// The Worker passes the seated user's display name on create and claim, percent-encoded.
+function displayNameFrom(request: Request): string | null {
+  const raw = request.headers.get("X-Westbound-Display-Name");
+  if (raw === null) return null;
+  let name: string;
+  try {
+    name = decodeURIComponent(raw).trim();
+  } catch {
+    return null;
+  }
+  return name ? [...name].slice(0, DISPLAY_NAME_LIMIT).join("") : null;
 }
 
 function member(match: Match, userId: string): Seat {
@@ -123,11 +137,15 @@ export class GameObject extends DurableObject<Env> {
     const { method } = request;
     const key = `${method} ${url.pathname}`;
     if (key === "POST /create") return this.create(request, userId, hash);
+    const displayName = displayNameFrom(request);
     this.ensureExisting();
     if (key === "GET /lobby" || key === "POST /claim") {
       if (!hash) notFound();
       if (method === "POST") {
-        const match = await this.edit((game) => claimSeat(game, userId, hash));
+        const match = await this.edit((game) => {
+          claimSeat(game, userId, hash);
+          this.rememberName(userId, displayName);
+        });
         return json({ game: this.view(match, userId) });
       }
       const match = this.load();
@@ -156,6 +174,7 @@ export class GameObject extends DurableObject<Env> {
         return json({ game: this.view(match, userId) });
       }
       case "POST /messages": return this.postMessage(request, userId);
+      case "POST /replay-ack": return this.replayAck(request, userId);
     }
 
     const match = this.load();
@@ -211,6 +230,7 @@ export class GameObject extends DurableObject<Env> {
       startIfFull(match, this.rules, changes, seedFor);
       advanceBots(match, this.rules, changes, now, seedFor);
       this.persist(match, changes, now);
+      this.rememberName(userId, displayNameFrom(request));
     });
     this.migrated = true;
     await this.publish();
@@ -339,6 +359,29 @@ export class GameObject extends DurableObject<Env> {
     } catch {
       console.warn("Westbound chat responder failed");
     }
+  }
+
+  /** Acknowledge the member's own replay cursor: the last turn they have watched. Monotonic; it never moves back. */
+  private async replayAck(request: Request, userId: string): Promise<Response> {
+    const { turn } = await readJson(request);
+    if (typeof turn !== "number" || !Number.isSafeInteger(turn) || turn < 0) badRequest("Expected a turn of 0 or more");
+    const match = this.ctx.storage.transactionSync(() => {
+      const match = this.load();
+      const seat = member(match, userId);
+      if (turn > this.latestTurn(match)) badRequest("That turn has not been played yet");
+      this.sql.exec(`
+        INSERT INTO replay_cursors VALUES (?, ?) ON CONFLICT(seat) DO UPDATE SET turn = MAX(turn, excluded.turn)
+      `, seat.seat, turn);
+      return match;
+    });
+    return json({ game: this.view(match, userId) });
+  }
+
+  private rememberName(userId: string, displayName: string | null): void {
+    if (!userId || displayName === null) return;
+    this.sql.exec(`
+      INSERT INTO member_names VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET display_name = excluded.display_name
+    `, userId, displayName);
   }
 
   private readStored(): StoredGame | undefined {
@@ -494,8 +537,16 @@ export class GameObject extends DurableObject<Env> {
   private view(match: Match, userId: string) {
     const yourSeat = member(match, userId);
     const seat = currentSeat(match);
+    const names = new Map(this.sql.exec<{ user_id: string; display_name: string }>(
+      "SELECT user_id, display_name FROM member_names",
+    ).toArray().map((row) => [row.user_id, row.display_name]));
+    const cursors = new Map(this.sql.exec<{ seat: number; turn: number }>("SELECT seat, turn FROM replay_cursors")
+      .toArray().map((row) => [row.seat, row.turn]));
+    const seats = match.seats.map((s) => ({
+      ...s, displayName: s.userId === null ? null : names.get(s.userId) ?? null, replayCursor: cursors.get(s.seat) ?? 0,
+    }));
     return {
-      id: match.id, title: match.title, status: match.status, hostId: match.hostId, seats: match.seats,
+      id: match.id, title: match.title, status: match.status, hostId: match.hostId, seats,
       rulesVersion: match.rulesVersion,
       state: match.state, scores: match.scores, yourSeat: yourSeat.seat, currentSeat: seat?.seat ?? null,
       expectedTurn: seat ? match.turn : null, round: seat ? roundOf(match) : null,
