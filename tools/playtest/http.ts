@@ -329,7 +329,7 @@ export class Client {
       try {
         parsed = JSON.parse(text) as unknown;
       } catch {
-        throw new Error(`HTTP ${response.status} returned a non-JSON body`);
+        throw new Error(`${method} ${pathName}: HTTP ${response.status} returned a non-JSON body`);
       }
     }
     return { status: response.status, body: parsed, ms, setCookie: response.headers.getSetCookie() };

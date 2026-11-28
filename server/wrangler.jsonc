@@ -15,5 +15,28 @@
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Directory", "Game"] }
-  ]
+  ],
+  "env": {
+    // The preview Worker serves the built client and the API from one hostname. PUBLIC_ORIGIN is passed at deploy
+    // time (`npm run deploy:preview` reads WESTBOUND_PUBLIC_ORIGIN) so no hostname lives in this public file.
+    "preview": {
+      "name": "westbound",
+      "workers_dev": true,
+      "vars": { "CLIENT_IP_HEADER": "CF-Connecting-IP" },
+      "assets": {
+        "directory": "../client/dist",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/api/*", "/ws/*"]
+      },
+      "durable_objects": {
+        "bindings": [
+          { "name": "DIRECTORY", "class_name": "Directory" },
+          { "name": "GAMES", "class_name": "Game" }
+        ]
+      },
+      "migrations": [
+        { "tag": "v1", "new_sqlite_classes": ["Directory", "Game"] }
+      ]
+    }
+  }
 }

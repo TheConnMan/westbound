@@ -18,7 +18,8 @@
     "playtest:local": "node tools/playtest/local.ts",
     "smoke:preview": "node tools/playtest/smoke.ts",
     "test": "node --test packages/engine/test/contracts.test.ts packages/engine/test/map.test.ts packages/engine/test/engine.test.ts packages/engine/test/bots.test.ts packages/engine/test/money.test.ts && npm --prefix server test",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "deploy:preview": "npm --prefix client run build && cd server && npx wrangler deploy --env preview --var PUBLIC_ORIGIN:${WESTBOUND_PUBLIC_ORIGIN:?set WESTBOUND_PUBLIC_ORIGIN to the preview origin}"
   },
   "devDependencies": {
     "typescript": "5.9.3"
