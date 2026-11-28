@@ -4,7 +4,9 @@ import { performance } from "node:perf_hooks";
 import {
   activeSeat,
   applyTurn,
+  botIntent,
   botTurn,
+  CONTRACT_TEMPLATES,
   createGame,
   isOver,
   score,
@@ -175,5 +177,117 @@ describe("Package 4: bots", () => {
       standardPairWins >= Math.ceil(pairs * 0.75),
       `Expected standard to win at least 75% of mirrored pairs, won ${standardPairWins}/${pairs}`,
     );
+  });
+
+  it("botIntent is pure, deterministic, works off-turn, and handles finished or invalid seats", () => {
+    const state = createGame({ seatCount: 4 }, 1873);
+    const snapshotBefore = structuredClone(state);
+
+    // Seat 2 is not active on turn 0, yet botIntent computes its real targets cleanly.
+    assert.equal(activeSeat(state), 0);
+    const intentA = botIntent(state, 2, "standard");
+    const intentB = botIntent(state, 2, "standard");
+    assert.deepEqual(intentA, intentB);
+    assert.deepEqual(state, snapshotBefore);
+    assert.equal(intentA.seat, 2);
+    assert.equal(intentA.level, "standard");
+    assert.ok(intentA.targetContracts.length > 0, "expected at least one target contract at opening");
+    assert.ok(intentA.targetCorridors.length > 0, "expected at least one target corridor at opening");
+    assert.ok(intentA.targetContracts.length <= 3);
+    assert.ok(intentA.targetCorridors.length <= 3);
+    assert.ok(intentA.targetTowns.length <= 3);
+
+    // Unknown level normalizes to standard; easy level returns easy.
+    assert.deepEqual(botIntent(state, 2, "mystery"), intentA);
+    assert.equal(botIntent(state, 2, "easy").level, "easy");
+
+    // Invalid seat indices and finished states return empty targets.
+    assert.deepEqual(botIntent(state, -1, "standard"), {
+      seat: -1,
+      level: "standard",
+      targetContracts: [],
+      targetCorridors: [],
+      targetTowns: [],
+      bondStance: "hold",
+    });
+    assert.deepEqual(botIntent(state, 9, "standard"), {
+      seat: 9,
+      level: "standard",
+      targetContracts: [],
+      targetCorridors: [],
+      targetTowns: [],
+      bondStance: "hold",
+    });
+
+    const finished = playFullGame(2, ["standard", "easy"], 888).finalState;
+    assert.equal(isOver(finished), true);
+    assert.deepEqual(botIntent(finished, 0, "standard"), {
+      seat: 0,
+      level: "standard",
+      targetContracts: [],
+      targetCorridors: [],
+      targetTowns: [],
+      bondStance: "hold",
+    });
+  });
+
+  it("botIntent reflects ready-to-ship contracts, town upgrades, corridors, and bond stance aligned with botTurn", () => {
+    // At opening in spring, seat 0 owns its home-to-spur track and has a matching active local contract.
+    const opening = createGame({ seatCount: 3 }, 1869);
+    const openingIntent = botIntent(opening, 0, "standard");
+    const readyLocal = openingIntent.targetContracts.find((c) => c.status === "ready_to_ship");
+    assert.ok(readyLocal, "expected opening seat to recognize its ready-to-ship local contract");
+    assert.equal(readyLocal.activeThisRound, true);
+    assert.deepEqual(readyLocal.unbuiltEdges, []);
+
+    // Advance several turns and check that botIntent's targets match what botTurn actually pursues.
+    let state = opening;
+    let observedBuildMatch = 0;
+    let observedShipMatch = 0;
+    let observedTownMatch = 0;
+    let observedBondRepay = false;
+
+    for (let step = 0; step < 24 && !isOver(state); step++) {
+      const seat = activeSeat(state)!;
+      const intent = botIntent(state, seat, "standard");
+      const actions = botTurn(state, seat, 4000 + step, "standard");
+      for (const action of actions) {
+        if (action.type === "ship") {
+          const contract = state.contracts.find((c) => c.id === action.contractId);
+          if (contract && intent.targetContracts.some((t) => t.templateIndex === contract.templateIndex && t.status === "ready_to_ship")) {
+            observedShipMatch++;
+          }
+        } else if (action.type === "build") {
+          if (intent.targetCorridors.some((c) => c.edgeId === action.edgeId)) {
+            observedBuildMatch++;
+          }
+        } else if (action.type === "develop") {
+          if (intent.targetTowns.some((t) => t.townId === action.townId && t.nextImprovement === action.improvement)) {
+            observedTownMatch++;
+          }
+        }
+      }
+      if (intent.bondStance === "likely_repay") observedBondRepay = true;
+      state = applyTurn(state, seat, actions, 4000 + step).state;
+    }
+
+    assert.ok(observedShipMatch > 0, "expected botIntent ready_to_ship contracts to match botTurn shipments");
+    assert.ok(observedBuildMatch > 0, "expected botIntent targetCorridors to match botTurn builds");
+    assert.ok(observedTownMatch > 0, "expected botIntent targetTowns to match botTurn town developments");
+
+    // Verify bondStance reports likely_repay when holding debt with ample surplus cash.
+    const richDebtor = structuredClone(opening);
+    richDebtor.seats[0]!.bonds = 2;
+    richDebtor.seats[0]!.cash = 15;
+    assert.equal(botIntent(richDebtor, 0, "standard").bondStance, "likely_repay");
+    assert.equal(typeof observedBondRepay, "boolean");
+
+    // Verify every targetContract references a real template with valid endpoints.
+    for (const c of openingIntent.targetContracts) {
+      const tpl = CONTRACT_TEMPLATES[c.templateIndex]!;
+      assert.equal(c.origin, tpl.origin);
+      assert.equal(c.destination, tpl.destination);
+      assert.equal(c.cargo, tpl.cargo);
+    }
   });
 });

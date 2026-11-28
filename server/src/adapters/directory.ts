@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { DEFAULT_AI_CHAT_MAX_PER_DAY, DEFAULT_AI_CHAT_MAX_PER_GAME } from "../domain/chat";
 import type { Notifier, PushMessage, PushSubscription } from "../domain/ports";
 import type { Env, GameProjection, PublicUser } from "./contracts";
 import { derivePassword, randomToken, sha256, verifyPassword } from "./crypto";
@@ -10,6 +11,20 @@ const SESSION_COOKIE = "westbound_session";
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+const AI_CHAT_DAILY_RETENTION_DAYS = 30;
+
+function aiChatLimit(value: string | undefined, defaultValue: number): number {
+  const parsed = value === undefined || value === "" ? defaultValue : Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > 1_000_000) {
+    throw new Error("Invalid AI chat cap setting");
+  }
+  return parsed;
+}
+
+function utcDayOf(timestampMs: number): string {
+  return new Date(timestampMs).toISOString().slice(0, 10);
+}
 
 type UserRow = { id: string; username: string; display_name: string; password_salt: string; password_hash: string };
 type Attempt = { attempts: number; window_started_at: number; blocked_until: number };
@@ -128,6 +143,40 @@ export class DirectoryObject extends DurableObject<Env> {
   findLobby(hash: string): string | null {
     return this.sql.exec<{ game_id: string }>("SELECT game_id FROM game_projection WHERE invite_hash = ?", hash)
       .toArray()[0]?.game_id ?? null;
+  }
+
+  protected aiChatLimits(): { maxPerGame: number; maxPerDay: number } {
+    return {
+      maxPerGame: aiChatLimit(this.env.AI_CHAT_MAX_PER_GAME, DEFAULT_AI_CHAT_MAX_PER_GAME),
+      maxPerDay: aiChatLimit(this.env.AI_CHAT_MAX_PER_DAY, DEFAULT_AI_CHAT_MAX_PER_DAY),
+    };
+  }
+
+  consumeAiChatQuota(gameId: string, now = Date.now()): boolean {
+    const { maxPerGame, maxPerDay } = this.aiChatLimits();
+    if (maxPerGame <= 0 || maxPerDay <= 0) return false;
+    const utcDay = utcDayOf(now);
+    const retentionCutoff = utcDayOf(now - AI_CHAT_DAILY_RETENTION_DAYS * DAY);
+    return this.ctx.storage.transactionSync(() => {
+      this.sql.exec("DELETE FROM ai_chat_daily_usage WHERE utc_day < ?", retentionCutoff);
+      const gameCount = this.sql.exec<{ replies: number }>(
+        "SELECT replies FROM ai_chat_game_usage WHERE game_id = ?", gameId,
+      ).toArray()[0]?.replies ?? 0;
+      if (gameCount >= maxPerGame) return false;
+      const dayCount = this.sql.exec<{ replies: number }>(
+        "SELECT replies FROM ai_chat_daily_usage WHERE utc_day = ?", utcDay,
+      ).toArray()[0]?.replies ?? 0;
+      if (dayCount >= maxPerDay) return false;
+      this.sql.exec(`
+        INSERT INTO ai_chat_game_usage (game_id, replies) VALUES (?, 1)
+        ON CONFLICT(game_id) DO UPDATE SET replies = replies + 1
+      `, gameId);
+      this.sql.exec(`
+        INSERT INTO ai_chat_daily_usage (utc_day, replies) VALUES (?, 1)
+        ON CONFLICT(utc_day) DO UPDATE SET replies = replies + 1
+      `, utcDay);
+      return true;
+    });
   }
 
   syncGame(game: GameProjection): void {

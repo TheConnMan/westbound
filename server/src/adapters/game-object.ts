@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import {
-  CHAT_TEXT_LIMIT, CHAT_WINDOW_LIMIT, CHAT_WINDOW_MS, type ChatMessage, type ChatResponder,
+  CHAT_TEXT_LIMIT, CHAT_WINDOW_LIMIT, CHAT_WINDOW_MS,
+  type ChatContext, type ChatMessage, type ChatResponder, type PublicChatMessage, type PublicTurnSummary,
 } from "../domain/chat";
 import {
   advanceBots, advanceClock, assertLobbyLink, claimSeat, createLobby, currentSeat,
@@ -8,6 +9,7 @@ import {
   type Changes, type Match, type Seat, type SeedProvider, type Timing, type TurnRecord,
 } from "../domain/game";
 import { IllegalActions, type GameRules, type Json } from "../domain/ports";
+import { sanitizeChatText } from "./ai-chat";
 import { directory, type Env, type GameProjection } from "./contracts";
 import { deriveTurnSeeds, randomToken, sha256 } from "./crypto";
 import { ApiError, badRequest, cursor, handle, json, notFound, readJson } from "./http";
@@ -18,6 +20,7 @@ type RequestReceipt = { userId: string; requestId: string; fingerprint: string }
 type Edit = (match: Match, changes: Changes, now: number, seedFor: SeedProvider) => void;
 type StoredGame = { match_json: string; published_revision: number };
 type StoredMessage = { [Key in keyof ChatMessage]: ChatMessage[Key] };
+type StoredPublicMessage = { [Key in keyof PublicChatMessage]: PublicChatMessage[Key] };
 type StoredTurn = { turn: number; round: number; seat: number; kind: TurnRecord["kind"]; actions: string; seed: number; events: string; completedAt: number };
 type SocketAttachment = { userId: string; sessionHash: string; issuedAt: number };
 
@@ -256,7 +259,7 @@ export class GameObject extends DurableObject<Env> {
     const body = await readJson(request);
     const text = typeof body.text === "string" ? body.text.trim() : "";
     if (!text || [...text].length > CHAT_TEXT_LIMIT) badRequest("Message must be 1 to 500 characters");
-    const { game, message } = this.ctx.storage.transactionSync(() => {
+    const { game, message, chatContext } = this.ctx.storage.transactionSync(() => {
       const game = this.load();
       const seat = member(game, userId).seat;
       const now = Date.now();
@@ -265,17 +268,77 @@ export class GameObject extends DurableObject<Env> {
       ).one();
       if (count >= CHAT_WINDOW_LIMIT) throw new ApiError(429, "chat_rate_limited", "Too many messages; try again later");
       const { id } = this.sql.exec<{ id: number }>(
-        "INSERT INTO messages (seat, user_id, text, sent_at) VALUES (?, ?, ?, ?) RETURNING id", seat, userId, text, now,
+        "INSERT INTO messages (seat, user_id, kind, text, sent_at) VALUES (?, ?, 'human', ?, ?) RETURNING id", seat, userId, text, now,
       ).one();
       this.persist(game, { turns: [], snapshots: [] }, now);
-      return { game, message: { id, seat, userId, text, sentAt: now } };
+      const message: ChatMessage = { id, seat, kind: "human", userId, text, sentAt: now };
+      const chatContext = this.buildChatContext(game, { id, seat, kind: "human", text, sentAt: now });
+      return { game, message, chatContext };
     });
     this.broadcast({ type: "chat.message", gameId: game.id, revision: game.revision, message });
-    this.ctx.waitUntil(this.chatResponder.onMessage(game.id, message).catch(() => {
-      console.warn("Westbound chat responder failed");
-    }));
+    if (chatContext) {
+      this.ctx.waitUntil(this.handleAiReply(chatContext));
+    }
     await this.publish();
     return json({ message }, 201);
+  }
+
+  private buildChatContext(game: Match, trigger: PublicChatMessage): ChatContext | null {
+    if (game.status === "waiting" || game.state === null) return null;
+    if (!game.seats.some((s) => s.kind === "ai" && s.seat !== trigger.seat)) return null;
+    const recentMessages = this.sql.exec<StoredPublicMessage>(`
+      SELECT id, seat, kind, text, sent_at AS sentAt FROM messages ORDER BY id DESC LIMIT 12
+    `).toArray().reverse();
+    const recentTurns: PublicTurnSummary[] = this.sql.exec<{
+      turn: number; round: number; seat: number; kind: TurnRecord["kind"]; actions: string; events: string;
+    }>(`
+      SELECT turn, round, seat, kind, actions, events FROM turns ORDER BY turn DESC LIMIT 12
+    `).toArray().reverse().map(({ actions, events, ...turn }) => ({
+      ...turn,
+      actions: JSON.parse(actions) as Json[],
+      events: JSON.parse(events) as Json[],
+    }));
+    const scores = game.scores ?? (game.rulesVersion === this.rules.version ? this.rules.score(game.state) : null);
+    return {
+      gameId: game.id,
+      status: game.status,
+      rulesVersion: game.rulesVersion,
+      state: game.state,
+      scores,
+      seats: game.seats.map(({ seat, kind, aiLevel, status }) => ({ seat, kind, aiLevel, status })),
+      trigger,
+      recentMessages,
+      recentTurns,
+    };
+  }
+
+  private async handleAiReply(context: ChatContext): Promise<void> {
+    try {
+      const reply = await this.chatResponder.reply(context);
+      if (!reply) return;
+      const text = sanitizeChatText(reply.text);
+      if (!text) return;
+      const stored = this.ctx.storage.transactionSync(() => {
+        const game = this.load();
+        const responderSeat = game.seats.find((s) => s.seat === reply.seat);
+        if (!responderSeat || responderSeat.kind !== "ai" || responderSeat.seat === context.trigger.seat) {
+          return null;
+        }
+        const now = Date.now();
+        const { id } = this.sql.exec<{ id: number }>(
+          "INSERT INTO messages (seat, user_id, kind, text, sent_at) VALUES (?, '', 'ai', ?, ?) RETURNING id",
+          responderSeat.seat, text, now,
+        ).one();
+        this.persist(game, { turns: [], snapshots: [] }, now);
+        const message: ChatMessage = { id, seat: responderSeat.seat, kind: "ai", userId: null, text, sentAt: now };
+        return { game, message };
+      });
+      if (!stored) return;
+      this.broadcast({ type: "chat.message", gameId: stored.game.id, revision: stored.game.revision, message: stored.message });
+      await this.publish();
+    } catch {
+      console.warn("Westbound chat responder failed");
+    }
   }
 
   private readStored(): StoredGame | undefined {
@@ -469,7 +532,8 @@ export class GameObject extends DurableObject<Env> {
 
   private messages(sinceId: number) {
     const rows = this.sql.exec<StoredMessage>(`
-      SELECT id, seat, user_id AS userId, text, sent_at AS sentAt FROM messages WHERE id > ? ORDER BY id LIMIT ?
+      SELECT id, seat, kind, CASE WHEN kind = 'ai' THEN NULL ELSE user_id END AS userId, text, sent_at AS sentAt
+      FROM messages WHERE id > ? ORDER BY id LIMIT ?
     `, sinceId, PAGE_SIZE + 1).toArray();
     return { messages: rows.slice(0, PAGE_SIZE), hasMoreMessages: rows.length > PAGE_SIZE };
   }

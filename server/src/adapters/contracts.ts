@@ -14,6 +14,9 @@ export interface Env {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
+  ANTHROPIC_API_KEY?: string;
+  AI_CHAT_MAX_PER_GAME?: string;
+  AI_CHAT_MAX_PER_DAY?: string;
 }
 
 export interface PublicUser {

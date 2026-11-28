@@ -138,6 +138,16 @@ export {
   type BuildPrice,
 } from "./engine.ts";
 
-export { botTurn, evaluateState, type BotLevel } from "./bots/index.ts";
+export {
+  botIntent,
+  botTurn,
+  evaluateState,
+  type BondStance,
+  type BotIntent,
+  type BotLevel,
+  type TargetContractIntent,
+  type TargetCorridorIntent,
+  type TargetTownIntent,
+} from "./bots/index.ts";
 
 export { DOLLARS_PER_UNIT, formatMoney, toDollars } from "./money.ts";

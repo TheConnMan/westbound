@@ -3,12 +3,15 @@ import { expect } from "vitest";
 import type { Action, GameState, ScoreResult } from "../../packages/engine/src/index.ts";
 import type { Env } from "../src/adapters/contracts";
 import type { Seat, TurnRecord } from "../src/domain/game";
-import type { Directory } from "./worker-entry";
+import type { Directory, Game } from "./worker-entry";
 
 export const origin = "https://westbound.test";
 export const password = "arena sample password";
 
-export type TestEnv = Omit<Env, "DIRECTORY"> & { DIRECTORY: DurableObjectNamespace<Directory> };
+export type TestEnv = Omit<Env, "DIRECTORY" | "GAMES"> & {
+  DIRECTORY: DurableObjectNamespace<Directory>;
+  GAMES: DurableObjectNamespace<Game>;
+};
 export type Actor = { id: string; username: string; cookie: string };
 
 export type View = {

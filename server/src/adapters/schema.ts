@@ -28,6 +28,13 @@ export const DIRECTORY_MIGRATIONS = [`
 `, `
   ALTER TABLE subscriptions ADD COLUMN session_hash TEXT;
   CREATE INDEX subscriptions_session ON subscriptions(session_hash);
+`, `
+  CREATE TABLE ai_chat_game_usage (
+    game_id TEXT PRIMARY KEY, replies INTEGER NOT NULL
+  );
+  CREATE TABLE ai_chat_daily_usage (
+    utc_day TEXT PRIMARY KEY, replies INTEGER NOT NULL
+  );
 `];
 
 export const GAME_MIGRATIONS = [`
@@ -48,4 +55,6 @@ export const GAME_MIGRATIONS = [`
     id INTEGER PRIMARY KEY, seat INTEGER NOT NULL, user_id TEXT NOT NULL, text TEXT NOT NULL, sent_at INTEGER NOT NULL
   );
   CREATE INDEX messages_user_time ON messages(user_id, sent_at);
+`, `
+  ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'human';
 `];

@@ -33,14 +33,74 @@ import {
 
 export type BotLevel = "easy" | "standard";
 
-const REGIONAL_CONTRACT_COUNT = CONTRACT_TEMPLATES.length - LOCAL_CONTRACT_COUNT;
-const REGIONAL_DRAW_PROB = REGIONAL_CONTRACT_DRAW_COUNT / REGIONAL_CONTRACT_COUNT;
+export function normalizeBotLevel(level: BotLevel | string): BotLevel {
+  return level === "easy" ? "easy" : "standard";
+}
+
+export const REGIONAL_CONTRACT_COUNT = CONTRACT_TEMPLATES.length - LOCAL_CONTRACT_COUNT;
+export const REGIONAL_DRAW_PROB = REGIONAL_CONTRACT_DRAW_COUNT / REGIONAL_CONTRACT_COUNT;
 const NODE_COUNT = NODE_IDS.length;
 
 // Precomputed summer build cost per edge (zero allocations in hot path)
-const SUMMER_EDGE_COST: Readonly<Record<string, number>> = Object.fromEntries(
+export const SUMMER_EDGE_COST: Readonly<Record<string, number>> = Object.fromEntries(
   EDGES.map((e) => [e.id, getBuildPrice(e.id, "summer").totalCost]),
 );
+
+/** Pure regional contract plan value formula shared by evaluateState and botIntent. */
+export function computeRegionalPlanScore(
+  roundsLeft: number,
+  unbuilt: number,
+  winterFactor: number,
+  expectedPayout: number,
+  rival: number,
+  isActiveNow: boolean,
+  isWinter: boolean,
+  hasWinterEdge: boolean,
+  newCityVal: number,
+  hasTerminal: boolean,
+  unbuiltCost: number,
+): number {
+  const roundsAfterBuild = Math.max(0, Math.min(roundsLeft - unbuilt, 9));
+  const expectedDraws = roundsAfterBuild * REGIONAL_DRAW_PROB * winterFactor;
+  const netPerShip = Math.max(0, expectedPayout - rival - 2.0);
+  const immediateBonus =
+    isActiveNow && !(isWinter && hasWinterEdge) && unbuilt === 1
+      ? Math.max(0, expectedPayout - rival) * 0.45
+      : 0;
+  const grossReturn = expectedDraws * netPerShip * 0.45 + newCityVal * 0.55 + immediateBonus;
+  const terminalMult = hasTerminal ? 1.0 : 0.65;
+  const netSurplus = grossReturn * terminalMult - unbuiltCost;
+  if (netSurplus <= 0) return 0;
+  const discount = 1 / (1 + 0.4 * unbuilt);
+  return netSurplus * discount;
+}
+
+/** Pure contract progress formula shared by evaluateState and botIntent. */
+export function computeProgressScore(
+  owned: number,
+  rival: number,
+  totalEdges: number,
+  isLocal: boolean,
+  isActiveNow: boolean,
+  unbuilt: number,
+  basePayout: number,
+  unbuiltCost: number,
+  effectiveRounds: number,
+  hasTerminal: boolean,
+): number {
+  const completionFrac = (owned + rival * 0.55) / totalEdges;
+  const freq = isLocal ? 0.2 : REGIONAL_DRAW_PROB;
+  const urgency = isActiveNow && unbuilt === 1 ? 1.5 : 1.0;
+  const terminalMult = hasTerminal ? 1.0 : 0.45;
+  return (
+    completionFrac *
+    (basePayout / (unbuiltCost + 4)) *
+    freq *
+    Math.min(effectiveRounds, 6) *
+    urgency *
+    terminalMult
+  );
+}
 
 // Bitmask helpers for up to 62 nodes using two 31-bit ints (lo: 0..30, hi: 31..61)
 interface SeatEdgeSummary {
@@ -330,38 +390,37 @@ export function evaluateState(state: GameState, seat: number, level: BotLevel): 
           }
         } else if (!isFinalRound && (owned > 0 || hasTerminal)) {
           if (isStandard && !isLocal) {
-            const roundsAfterBuild = Math.max(0, Math.min(roundsLeft - unbuilt, 9));
-            const expectedDraws = roundsAfterBuild * REGIONAL_DRAW_PROB * winterFactor;
-            const netPerShip = Math.max(0, expectedPayout - rival - 2.0);
-            const immediateBonus =
-              isActiveNow && !(isWinter && path.hasWinterEdge) && unbuilt === 1
-                ? Math.max(0, expectedPayout - rival) * 0.45
-                : 0;
-            const grossReturn = expectedDraws * netPerShip * 0.45 + newCityVal * 0.55 + immediateBonus;
-            const terminalMult = hasTerminal ? 1.0 : 0.65;
-            const netSurplus = grossReturn * terminalMult - unbuiltCost;
-            if (netSurplus > 0) {
-              const discount = 1 / (1 + 0.4 * unbuilt);
-              const planVal = netSurplus * discount;
-              if (planVal > bestPlanSurplus) {
-                bestPlanSurplus = planVal;
-                bestFLo = fLo;
-                bestFHi = fHi;
-              }
+            const planVal = computeRegionalPlanScore(
+              roundsLeft,
+              unbuilt,
+              winterFactor,
+              expectedPayout,
+              rival,
+              isActiveNow,
+              isWinter,
+              path.hasWinterEdge,
+              newCityVal,
+              hasTerminal,
+              unbuiltCost,
+            );
+            if (planVal > bestPlanSurplus) {
+              bestPlanSurplus = planVal;
+              bestFLo = fLo;
+              bestFHi = fHi;
             }
           } else {
-            const totalEdges = path.edgeIds.length;
-            const completionFrac = (owned + rival * 0.55) / totalEdges;
-            const freq = isLocal ? 0.2 : REGIONAL_DRAW_PROB;
-            const urgency = isActiveNow && unbuilt === 1 ? 1.5 : 1.0;
-            const terminalMult = hasTerminal ? 1.0 : 0.45;
-            const progress =
-              completionFrac *
-              (template.basePayout / (unbuiltCost + 4)) *
-              freq *
-              Math.min(effectiveRounds, 6) *
-              urgency *
-              terminalMult;
+            const progress = computeProgressScore(
+              owned,
+              rival,
+              path.edgeIds.length,
+              isLocal,
+              isActiveNow,
+              unbuilt,
+              template.basePayout,
+              unbuiltCost,
+              effectiveRounds,
+              hasTerminal,
+            );
             if (progress > bestProgressScore) {
               bestProgressScore = progress;
             }

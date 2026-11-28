@@ -1,3 +1,5 @@
+import { AiChatResponder, directoryChatBudget } from "./adapters/ai-chat";
+import { AnthropicChatClient } from "./adapters/anthropic-chat";
 import { directory, type Env } from "./adapters/contracts";
 import { randomToken, sha256 } from "./adapters/crypto";
 import { DirectoryObject, sessionToken } from "./adapters/directory";
@@ -6,6 +8,7 @@ import { ApiError, assertSameOrigin, handle, json, notFound, readBoundedBody } f
 import { noopChatResponder } from "./adapters/noop-chat";
 import { VapidNotifier } from "./adapters/vapid";
 import { westboundRules } from "./adapters/westbound-rules";
+import type { ChatResponder } from "./domain/chat";
 import type { Notifier } from "./domain/ports";
 
 function notifierFrom(env: Env): Notifier {
@@ -16,6 +19,12 @@ function notifierFrom(env: Env): Notifier {
   return new VapidNotifier({ publicKey, privateKey, subject });
 }
 
+export function chatResponderFrom(env: Env): ChatResponder {
+  const apiKey = env.ANTHROPIC_API_KEY?.trim();
+  if (!apiKey) return noopChatResponder;
+  return new AiChatResponder(new AnthropicChatClient({ apiKey }), directoryChatBudget(env));
+}
+
 export class Directory extends DirectoryObject {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env, notifierFrom(env));
@@ -24,7 +33,7 @@ export class Directory extends DirectoryObject {
 
 export class Game extends GameObject {
   constructor(ctx: DurableObjectState, env: Env) {
-    super(ctx, env, westboundRules, noopChatResponder);
+    super(ctx, env, westboundRules, chatResponderFrom(env));
   }
 }
 
