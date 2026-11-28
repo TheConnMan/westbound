@@ -285,7 +285,7 @@ export function createStage(container, { phone = false, season = 'autumn', reduc
       for (let i = 0; i < n; i++) { step(sec / n); if (renderEach && (dirty || busy())) render(); }
       if (andRender) render(); return time;
     },
-    resume() { last = performance.now(); auto = true; dirty = true; },
+    resume() { last = lastFrame = performance.now(); auto = true; dirty = true; },
     render, busy, resize,
     dispose() { ro.disconnect(); renderer.setAnimationLoop(null); post.dispose(); renderer.dispose(); el.remove(); },
   };

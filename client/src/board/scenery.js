@@ -144,7 +144,7 @@ export function* buildScenery({ S, season, paper, res = 1, phone = false }) {
   const FILL = {
     forest: [0.8, [[PINES, 1, true]]],
     mountain: [0.55, [[PINES, 0.8, true], [OUTCROP, 0.2, 'quarter']]],
-    plains: [0.24, [[COTTON, 0.26, true], [HAY, 0.22], [SAGE, 0.3], [BISON, 0.12], ['home', 0.1]]],
+    plains: [0.34, [[COTTON, 0.3, true], [HAY, 0.2], [SAGE, 0.26], [BISON, 0.12], ['home', 0.12]]],
     llano: [0.22, [[SAGE, 0.5], [MESA, 0.18, false, 0.6], [BISON, 0.14], [OUTCROP, 0.18, 'quarter']]],
     valley: [0.36, [[COTTON, 0.5, true], [HAY, 0.28], ['home', 0.1], [SAGE, 0.12]]],
     sonoran: [0.42, [[SAGUARO, 0.45, true], [SAGE, 0.33], [OUTCROP, 0.12, 'quarter'], [MESA, 0.1, false, 0.7]]],

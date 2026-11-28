@@ -116,7 +116,8 @@ function sketch() {
   board.skip(); board.setState(state);
   board.sketch(DRAFT, { seat: 0 });
   board.highlight(legalFor('north_platte'));
-  board.flyTo('cheyenne', 76);
+  const a = MAP.nodes.get('sherman_summit'), b = MAP.nodes.get('north_platte');
+  board.flyTo({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 + 4 }, board.phone ? 122 : 104);
   sketched = true;
 }
 ui?.on((a) => { if (a === 'replay') replay(); else if (a === 'skip') board.skip(); else if (a === 'sketch') sketch(); });

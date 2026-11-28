@@ -163,7 +163,7 @@ export class Replayer {
   rise(h, delay, key, { up = true } = {}) {
     const s = this.ctx.stage;
     s.live.add(h);
-    if (s.reducedMotion) { s.after(delay, () => { h.reset(up ? 1 : 0); s.invalidateShadows(); }, TAG); return; }
+    if (s.reducedMotion) { h.open = up ? 1 : 0; s.after(delay, () => { h.reset(up ? 1 : 0); s.invalidateShadows(); }, TAG); return; }
     h.set(up ? 1 : 0, delay);
     h.onStart = () => { s.flap(h.group, { size: h.size ?? 0.4, up, key }); h.onStart = null; };
   }

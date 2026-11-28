@@ -87,6 +87,8 @@ await still('phone-midreplay-winter', PHONE, 'phone&season=autumn', () => { wind
 await still('desktop-midreplay-ink', DESK, 'season=autumn', () => { window.__demo.replay(); return window.__demo.stepToBeat('trackBuilt', 1, 0.6, { mark: 'ink' }); });
 await still('phone-replay-end', PHONE, 'phone&season=autumn', async () => { const p = window.__demo.replay(); let g = 0; while (window.__board.playing && g++ < 4000) window.__board.stage.stepFixed(0.05, 60, { render: false }); window.__demo.step(3); await p; return { time: window.__board.stage.time }; });
 
+await still('phone-reduced-motion-end', PHONE, 'phone&reduced&season=autumn', async () => { const p = window.__demo.replay(); let g = 0; while (window.__board.playing && g++ < 4000) window.__board.stage.stepFixed(0.05, 60, { render: false }); window.__demo.step(1); await p; const L = window.__board.layer.stats(); return { time: +window.__board.stage.time.toFixed(1), pieces: L.pieces, crews: L.crews }; });
+
 // ---- metrics: draw calls on the settled board and through the whole replay (sampled), live frame time ----
 if (!ONLY || ONLY.has('metrics')) {
   const { ctx, page, errors, loadMs } = await open(PHONE, 'phone&season=autumn');
