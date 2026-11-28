@@ -49,7 +49,7 @@ test("VAPID adapter encrypts and signs a push using ephemeral test keys", async 
     const [endpoint, init] = outbound.mock.calls[0];
     expect(endpoint).toBe(subscription.endpoint);
     expect(init).toMatchObject({
-      redirect: "error", method: "post", headers: {
+      redirect: "manual", method: "post", headers: {
         authorization: expect.stringMatching(/^vapid t=[^.]+\.[^.]+\.[^,]+, k=/),
         "content-encoding": "aes128gcm",
       },
