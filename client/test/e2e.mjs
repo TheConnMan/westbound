@@ -83,11 +83,10 @@ async function newUser(browser, label) {
   pages[label] = page;
   return { ctx, page };
 }
-async function register(page, username, displayName) {
+async function register(page, username) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Register' }).click();
   await page.getByLabel('Username').fill(username);
-  await page.getByLabel('Name shown to others').fill(displayName);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Create account' }).click();
   await page.getByRole('heading', { name: 'Your games' }).waitFor();
@@ -161,8 +160,8 @@ try {
   await A.page.goto('/');
   await A.page.getByRole('heading', { name: 'Westbound' }).waitFor();
   await shoot(A.page, '01-sign-in');
-  await register(A.page, ua, 'Ann');
-  await register(B.page, ub, 'Bob');
+  await register(A.page, ua);
+  await register(B.page, ub);
   console.log('registered two accounts');
 
   // A creates a 3 seat game, seat 3 is an AI.
@@ -287,7 +286,7 @@ try {
   await A.page.locator('.draftbar', { hasText: 'No actions left' }).waitFor();
   assert.equal(await A.page.evaluate(() => window.__westboundPlay.draft.length), 2);
   await A.page.getByRole('button', { name: 'End turn' }).click();
-  await A.page.locator('.wait', { hasText: 'Bob' }).waitFor({ timeout: 60000 });
+  await A.page.locator('.wait', { hasText: ub }).waitFor({ timeout: 60000 });
   console.log('A drafted a build and a shipment and ended the turn');
 
   // B opens the game and watches A's turn replay (phone, and a desktop browser signed in as B), then reads the
@@ -309,8 +308,8 @@ try {
   await BdPage.getByRole('button', { name: 'Skip the replay' }).click();
   for (const pg of [BdPage, B.page]) {
     await pg.locator('.banner').waitFor({ state: 'hidden', timeout: 300000 });
-    await pg.locator('.since .since-list', { hasText: 'Ann laid track' }).waitFor();
-    await pg.locator('.since .since-list', { hasText: 'Ann shipped' }).waitFor();
+    await pg.locator('.since .since-list', { hasText: `${ua} laid track` }).waitFor();
+    await pg.locator('.since .since-list', { hasText: `${ua} shipped` }).waitFor();
   }
   await waitPlanning(B.page);
   await shootOne(B.page, '17-turn-summary');
@@ -365,7 +364,7 @@ try {
   const standings = B.page.getByRole('dialog', { name: 'Standings' });
   await standings.waitFor();
   const st = await standings.innerText();   // innerText keeps the row breaks between amounts
-  for (const who of ['Ann', 'Bob (you)', 'AI seat 3']) assert.ok(st.includes(who), `standings list ${who}`);
+  for (const who of [ua, `${ub} (you)`, 'AI seat 3']) assert.ok(st.includes(who), `standings list ${who}`);
   const amounts = moneyIn(st);
   assert.ok(amounts.length >= 12, 'totals and components');
   for (const m of amounts) assert.match(m, ROUND_MONEY, `standings money: ${m}`);

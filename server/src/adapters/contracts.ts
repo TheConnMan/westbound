@@ -25,7 +25,6 @@ export interface Env {
 export interface PublicUser {
   id: string;
   username: string;
-  displayName: string;
 }
 
 export interface GameProjection {

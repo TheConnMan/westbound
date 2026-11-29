@@ -259,7 +259,7 @@ describe("Directory and lobby", () => {
     expect(migrated).toBe(GAME_MIGRATIONS.length);
   });
 
-  test("carries each occupant's display name into the seats of the game view", async () => {
+  test("shows each occupant by username in the seats of the game view", async () => {
     const named = await register("lobby_named");
     const { game, inviteUrl } = await create(named, 3, [{ seat: 2 }]);
     expect(game.seats.map((s) => s.displayName)).toEqual(["lobby_named", null, null]);
@@ -269,16 +269,15 @@ describe("Directory and lobby", () => {
     expect(seen.seats.map((s) => s.displayName)).toEqual(["lobby_named", "lobby_guest", null]);
   });
 
-  test("strips control and bidirectional characters from display names", async () => {
+  test("ignores a submitted display name so other players only ever see the username", async () => {
     const response = await request("/api/auth/register", undefined, "POST",
-      { username: "lobby_bidi", displayName: "A\u0000B\u001b[31mC\u202eD\u200b", password: "a-long-enough-password" },
+      { username: "lobby_plain", displayName: "Someone Else", password: "a-long-enough-password" },
       { "X-Test-Client-IP": "192.0.2.41" });
-    const { user } = await result<{ user: { displayName: string } }>(response, 201);
-    expect(user.displayName).toBe("AB[31mCD");
-    const blank = await request("/api/auth/register", undefined, "POST",
-      { username: "lobby_blank", displayName: "\u0000\u202e", password: "a-long-enough-password" },
-      { "X-Test-Client-IP": "192.0.2.41" });
-    expect(blank.status).toBe(400);
+    const { user } = await result<{ user: Record<string, unknown> }>(response, 201);
+    expect(user).toEqual({ id: expect.any(String), username: "lobby_plain" });
+    const cookie = response.headers.get("set-cookie")!.split(";")[0]!;
+    const { game } = await create({ id: user.id as string, username: "lobby_plain", cookie }, 2, [{ seat: 1 }]);
+    expect(game.seats.map((s) => s.displayName)).toEqual(["lobby_plain", null]);
   });
 
   test("caps hosted waiting/active games at 10 and rate-limits game creation to 20 per hour", async () => {

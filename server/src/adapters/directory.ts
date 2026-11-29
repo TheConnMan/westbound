@@ -33,7 +33,7 @@ type UserRow = { id: string; username: string; display_name: string; password_sa
 type Attempt = { attempts: number; window_started_at: number; blocked_until: number };
 
 function publicUser(user: UserRow): PublicUser {
-  return { id: user.id, username: user.username, displayName: user.display_name };
+  return { id: user.id, username: user.username };
 }
 
 function usernameOf(value: unknown): string {
@@ -125,8 +125,6 @@ function subscriptionFrom(body: Record<string, unknown>): PushSubscription {
   }
   return { endpoint, expirationTime, keys: { p256dh: keys.p256dh, auth: keys.auth } };
 }
-
-const UNSAFE_NAME_CHARS = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
 
 export class DirectoryObject extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env, private readonly notifier: Notifier) {
@@ -276,17 +274,12 @@ export class DirectoryObject extends DurableObject<Env> {
   private async register(request: Request): Promise<Response> {
     const body = await readJson(request);
     const username = usernameOf(body.username);
-    // Control and bidirectional or invisible format characters would garble every other player's screen.
-    const displayName = typeof body.displayName === "string"
-      ? body.displayName.replace(UNSAFE_NAME_CHARS, "").trim().replace(/\s+/g, " ")
-      : "";
     const password = body.password;
-    if (displayName.length < 1 || displayName.length > 40) badRequest("Display name must be 1 to 40 characters");
     if (typeof password !== "string" || password.length < 12 || password.length > 128) {
       badRequest("Password must be 12 to 128 characters");
     }
     this.consumeRateLimit(`register:${this.clientIp(request)}`, 10, HOUR);
-    const user = { id: randomToken(16), username, displayName };
+    const user = { id: randomToken(16), username };
     const salt = randomToken(16);
     const passwordHash = await derivePassword(password, salt);
     const token = randomToken(32);
@@ -295,7 +288,8 @@ export class DirectoryObject extends DurableObject<Env> {
       if (this.sql.exec("SELECT 1 FROM users WHERE username = ?", username).toArray().length) {
         throw new ApiError(409, "username_taken", "That username is already taken");
       }
-      this.sql.exec("INSERT INTO users VALUES (?, ?, ?, ?, ?)", user.id, username, displayName, salt, passwordHash);
+      // Players are shown by username only; the display_name column keeps a copy so older rows stay valid.
+      this.sql.exec("INSERT INTO users VALUES (?, ?, ?, ?, ?)", user.id, username, username, salt, passwordHash);
       this.storeSession(user.id, hash);
     });
     return this.sessionResponse(user, token, 201);

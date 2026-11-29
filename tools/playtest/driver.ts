@@ -129,7 +129,7 @@ export async function runPlaytest(options: PlaytestOptions): Promise<number> {
     const bare = new Client(options.base, origin);
     const players: Player[] = [];
     for (let seat = 0; seat < options.humans; seat++) {
-      players.push({ client: await registerAccount(bare, `Seat ${seat + 1}`), seat: -1 });
+      players.push({ client: await registerAccount(bare), seat: -1 });
     }
     const host = players[0];
     if (!host) throw new Error("The playtest needs at least one human seat");

@@ -63,7 +63,7 @@ export async function register(username: string, ip?: string): Promise<Actor> {
     "/api/auth/register",
     undefined,
     "POST",
-    { username, displayName: username, password },
+    { username, password },
     ip ? { "X-Test-Client-IP": ip } : undefined,
   );
   const cookie = response.headers.get("Set-Cookie")!;

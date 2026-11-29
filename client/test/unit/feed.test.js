@@ -14,9 +14,9 @@ const fakeTimers = () => {
 
 async function twoPlayers() {
   const be = createFakeBackend();
-  const a = be.as(null), regA = await a.register({ username: 'ann', displayName: 'Ann', password: 'correct horse battery' });
+  const a = be.as(null), regA = await a.register({ username: 'ann', password: 'correct horse battery' });
   const apiA = be.as(regA.id);
-  const regB = await a.register({ username: 'bob', displayName: 'Bob', password: 'correct horse battery' });
+  const regB = await a.register({ username: 'bob', password: 'correct horse battery' });
   const apiB = be.as(regB.id);
   return { be, apiA, apiB, regA, regB };
 }

@@ -7,7 +7,7 @@ import { authForm } from './auth.js';
 export function page(ctx, ...kids) {
   const bar = h('div', { class: 'masthead' }, h('a', { class: 'brand', href: '/', text: 'Westbound' }));
   if (ctx.user) {
-    bar.append(h('span', { class: 'who', text: ctx.user.displayName }),
+    bar.append(h('span', { class: 'who', text: ctx.user.username }),
       h('button', { class: 'link-btn', type: 'button', text: 'Sign out', onClick: async () => { try { await ctx.api.logout(); } catch { /* signed out anyway */ } ctx.setUser(null); ctx.navigate('/', { replace: true }); } }));
   }
   return h('div', { class: 'desk' }, h('div', { class: 'col' }, bar, ...kids));
@@ -147,7 +147,7 @@ export function joinScreen(ctx, token) {
         if (e.status === 409 && info) err.append(' ', h('a', { href: `/games/${info.gameId}`, text: 'Open the game.' }));
       }
     }
-    slot.append(sheet(), h('section', { class: 'sheet' }, h('h2', { text: `Playing as ${ctx.user.displayName}` }), h('hr', { class: 'rule' }), err, btn));
+    slot.append(sheet(), h('section', { class: 'sheet' }, h('h2', { text: `Playing as ${ctx.user.username}` }), h('hr', { class: 'rule' }), err, btn));
     return claim;
   }
   function sheet() {

@@ -59,7 +59,7 @@ async function requireUser(request: Request, env: Env): Promise<string> {
   return (await requireSession(request, env)).user.id;
 }
 
-type Member = { id: string; displayName: string };
+type Member = { id: string; username: string };
 
 async function forward(request: Request, env: Env, id: string, target: string, user: string | Member | null,
   inviteHash: string | null = null, sessionHash: string | null = null) {
@@ -73,9 +73,9 @@ async function forward(request: Request, env: Env, id: string, target: string, u
   }
   headers.set("X-Westbound-Game", id);
   if (userId) headers.set("X-Westbound-User", userId);
-  // The seat's display name travels with the requests that seat someone (create and claim). Header values are
-  // ASCII only, so it is percent-encoded.
-  if (user && typeof user !== "string") headers.set("X-Westbound-Display-Name", encodeURIComponent(user.displayName));
+  // The seat's shown name, the username, travels with the requests that seat someone (create and claim). Header
+  // values are ASCII only, so it is percent-encoded.
+  if (user && typeof user !== "string") headers.set("X-Westbound-Display-Name", encodeURIComponent(user.username));
   if (inviteHash) headers.set("X-Westbound-Invite-Hash", inviteHash);
   if (sessionHash) headers.set("X-Westbound-Session-Hash", sessionHash);
   return env.GAMES.getByName(id).fetch(new Request(url, { method: request.method, headers, body: await readBoundedBody(request) }));

@@ -209,11 +209,11 @@ export class Client {
     }
   }
 
-  async register(username: string, displayName: string, password: string): Promise<string> {
+  async register(username: string, password: string): Promise<string> {
     const result = await this.call(
       "POST",
       "/api/auth/register",
-      JSON.stringify({ username, displayName, password }),
+      JSON.stringify({ username, password }),
     );
     if (result.status === 429) {
       throw new Error(
@@ -364,8 +364,8 @@ export async function adminGet(base: string, token: string, pathName: string): P
   return body;
 }
 
-export async function registerAccount(client: Client, displayName: string): Promise<Client> {
+export async function registerAccount(client: Client): Promise<Client> {
   const username = `p${randomBytes(8).toString("hex")}`;
   const password = randomBytes(18).toString("base64url");
-  return client.withToken(await client.register(username, displayName, password));
+  return client.withToken(await client.register(username, password));
 }

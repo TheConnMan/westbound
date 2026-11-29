@@ -1,7 +1,7 @@
 // Ports the app core depends on. Adapters live in ./adapters; main.js is the only place that picks them.
 
 /**
- * @typedef {{ id: string, username: string, displayName: string }} User
+ * @typedef {{ id: string, username: string }} User
  * @typedef {{ id: string, title: string, status: 'waiting'|'active'|'completed', currentSeat: number|null, yourSeat: number|null, lastActivity: number }} GameIndexRow
  * @typedef {{ seat: number, kind: 'human'|'ai', userId: string|null, displayName: string|null, aiLevel: string|null, status: string, missedTurns: number, reclaimPending: boolean, replayCursor: number }} Seat
  * @typedef {{ id: string, title: string, hostId: string, status: 'waiting'|'active'|'completed', rulesVersion: string, state: any, scores: any, seats: Seat[],
@@ -15,7 +15,7 @@
  * The Api port: request and response over HTTP. Every method rejects with ApiError on a non-2xx answer.
  * @typedef {object} Api
  * @property {() => Promise<User|null>} me                 resolves null when signed out
- * @property {(a: {username: string, displayName: string, password: string}) => Promise<User>} register
+ * @property {(a: {username: string, password: string}) => Promise<User>} register
  * @property {(a: {username: string, password: string}) => Promise<User>} login
  * @property {() => Promise<void>} logout
  * @property {() => Promise<GameIndexRow[]>} listGames

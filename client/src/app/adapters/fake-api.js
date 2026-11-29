@@ -9,7 +9,7 @@ import { activeSeat, applyTurn, createGame, RULES_VERSION, RuleError } from '../
  */
 export function createFakeBackend() {
   let n = 0;
-  const users = new Map();      // username -> {id, username, displayName, password}
+  const users = new Map();      // username -> {id, username, password}
   const games = new Map();      // id -> game record
   const tokens = new Map();     // token -> gameId
   const subs = new Map();       // gameId -> Set<handlers>
@@ -20,7 +20,7 @@ export function createFakeBackend() {
     const current = g.status === 'active' ? activeSeat(g.state) : null;
     return {
       id: g.id, title: g.title, hostId: g.hostId, status: g.status, rulesVersion: RULES_VERSION, state: g.state,
-      scores: null, seats: g.seats.map((s) => ({ ...s, displayName: s.userId ? users.get(s.userId).displayName : null, replayCursor: g.cursors[s.seat] ?? 0 })),
+      scores: null, seats: g.seats.map((s) => ({ ...s, displayName: s.userId ? users.get(s.userId).username : null, replayCursor: g.cursors[s.seat] ?? 0 })),
       yourSeat: you < 0 ? null : you,
       currentSeat: current, expectedTurn: current == null ? null : g.turns.length + 1, round: current == null ? null : g.state.round + 1,
       deadline: null, revision: g.revision, lastActivity: g.lastActivity, lobbyOpen: !!g.token,
@@ -48,17 +48,17 @@ export function createFakeBackend() {
     const mine = (id) => { const g = games.get(id); if (!g || !g.seats.some((s) => s.userId === userId)) throw new ApiError(404, 'not_found', 'Not found'); return g; };
     const host = (id) => { const g = mine(id); if (g.hostId !== userId) throw new ApiError(403, 'forbidden', 'Only the host can do that'); return g; };
     return {
-      async me() { return userId ? { id: userId, username: users.get(userId).username, displayName: users.get(userId).displayName } : null; },
-      async register({ username, displayName, password }) {
+      async me() { return userId ? { id: userId, username: users.get(userId).username } : null; },
+      async register({ username, password }) {
         if (password.length < 12) throw new ApiError(400, 'invalid_request', 'Password must be at least 12 characters');
         if (users.has(username)) throw new ApiError(409, 'username_taken', 'That username is taken');
-        const u = { id: next('u'), username, displayName, password }; users.set(username, u); users.set(u.id, u);
-        return { id: u.id, username, displayName };
+        const u = { id: next('u'), username, password }; users.set(username, u); users.set(u.id, u);
+        return { id: u.id, username };
       },
       async login({ username, password }) {
         const u = users.get(username);
         if (!u || u.password !== password) throw new ApiError(401, 'invalid_credentials', 'Wrong username or password');
-        return { id: u.id, username, displayName: u.displayName };
+        return { id: u.id, username };
       },
       async logout() {},
       async listGames() {

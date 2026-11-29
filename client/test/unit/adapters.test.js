@@ -77,13 +77,13 @@ test('fake backend: names, real engine turns, stale turns, idempotent requests a
   const { createFakeBackend } = await import('../../src/app/adapters/fake-api.js');
   const { legalActions, RULES_VERSION } = await import('../../src/app/engine.js');
   const be = createFakeBackend();
-  const ann = await be.as(null).register({ username: 'ann', displayName: 'Ann', password: 'correct horse battery' });
-  const bob = await be.as(null).register({ username: 'bob', displayName: 'Bob', password: 'correct horse battery' });
+  const ann = await be.as(null).register({ username: 'ann', password: 'correct horse battery' });
+  const bob = await be.as(null).register({ username: 'bob', password: 'correct horse battery' });
   const A = be.as(ann.id), B = be.as(bob.id);
   const { game, inviteUrl } = await A.createGame({ title: 'T', seatCount: 2 });
   await B.claimLobby(inviteUrl.split('/').at(-1));
   let v = await A.getGame(game.id);
-  assert.deepEqual(v.seats.map((s) => s.displayName), ['Ann', 'Bob']);
+  assert.deepEqual(v.seats.map((s) => s.displayName), ['ann', 'bob']);
   const [first, second] = v.currentSeat === 0 ? [A, B] : [B, A];
   v = await first.getGame(game.id);
   const build = legalActions(v.state, v.currentSeat).find((a) => a.type === 'build');
