@@ -190,8 +190,22 @@ async function route(request: Request, env: Env): Promise<Response> {
   return notFound();
 }
 
+// The workers.dev hostname stays reachable after players move to the public origin. Sign-in and every write there
+// fail the same-origin check, so page loads and reads are sent to the same path on the public origin instead.
+function redirectToPublicOrigin(request: Request, env: Env): Response | null {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  const url = new URL(request.url);
+  const publicOrigin = new URL(env.PUBLIC_ORIGIN);
+  if (!url.hostname.endsWith(".workers.dev") || url.origin === publicOrigin.origin) return null;
+  return Response.redirect(new URL(url.pathname + url.search, publicOrigin).href, 301);
+}
+
 export default {
   fetch(request, env) {
+    const moved = redirectToPublicOrigin(request, env);
+    if (moved) return moved;
+    const { pathname } = new URL(request.url);
+    if (env.ASSETS && !pathname.startsWith("/api/") && !pathname.startsWith("/ws/")) return env.ASSETS.fetch(request);
     return handle(() => route(request, env));
   },
 } satisfies ExportedHandler<Env>;

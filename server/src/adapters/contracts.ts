@@ -7,6 +7,8 @@ export interface Env {
   DIRECTORY: DurableObjectNamespace<DirectoryObject>;
   GAMES: DurableObjectNamespace<GameObject>;
   PUBLIC_ORIGIN: string;
+  // Static client assets, bound only when this Worker serves the client itself (the preview environment).
+  ASSETS?: Fetcher;
   CLIENT_IP_HEADER?: string;
   TURN_DURATION_MS?: string;
   REMINDER_LEAD_MS?: string;
